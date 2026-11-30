@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<script>(function(){var t;try{t=localStorage.getItem("desk-theme")}catch(e){}document.documentElement.setAttribute("data-theme",t||(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"))})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hidden Algorithm · האלגוריתם שמתחת לכותרת</title>
+<meta name="description" content="סיפורים מהחדשות, ומתחת לכל אחד האלגוריתם שמניע אותו: אינטואיציה מונפשת, פסאודו־קוד וסיבוכיות, הגרסה בעולם האמיתי, ותרגיל קוד בדפדפן.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hidden Algorithm">
+<meta property="og:title" content="Hidden Algorithm · האלגוריתם שמתחת לכותרת">
+<meta property="og:description" content="סיפורים מהחדשות, ומתחת לכל אחד האלגוריתם שמניע אותו. עם תרגיל קוד בדפדפן.">
+<meta property="og:image" content="https://ronygralnic.github.io/hidden-algorithm/assets/og.png">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="assets/site.css">
+<meta name="desk-goat" content="hidden-algorithm">
+</head>
+<body>
+<a class="skip" href="#main">דלג לתוכן</a>
+<header class="site-header"><div class="wrap-wide bar">
+  <a class="brand" href="index.html"><svg class="brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="13.5" cy="13.5" r="9.5"/><path d="M20.5 20.5L29 29" stroke-linecap="round"/><path d="M10 10.5l-2.6 3 2.6 3M17 10.5l2.6 3-2.6 3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hidden Algorithm</span><small dir="ltr">BEHIND THE HEADLINE</small></a>
+  <nav class="nav" aria-label="ראשי"><a href="index.html#gallery" aria-current="page">פריטים</a><a href="about.html">אודות</a></nav>
+  <button type="button" class="icon-btn theme-toggle" aria-label="מצב כהה"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+</div></header>
+<main id="main">
+  <section class="hero wrap-wide">
+    <div class="hero-grid">
+      <div>
+        <p class="kicker" dir="ltr">ALGORITHMS · BEHIND THE NEWS</p>
+        <h1>מתחת לכל כותרת<br>יש <span class="hl">אלגוריתם</span></h1>
+        <p class="lede">סיפור אחד מהחדשות, והקוד שמניע אותו. קודם מרגישים את הרעיון בהדמיה, אחר כך מבינים אותו בפסאודו־קוד, ובסוף כותבים אותו בעצמכם, בדפדפן.</p>
+      </div>
+      <div id="hero-xray"></div>
+    </div>
+  </section>
+
+  <section class="wrap-wide" aria-labelledby="what-h">
+    <h2 id="what-h">מה יש בכל פריט</h2>
+    <p class="muted" style="max-width:64ch">חמש תחנות, תמיד באותו סדר. לא צריך רקע מוקדם: כל מונח מוסבר כשהוא מופיע, וכל רעיון מגיע עם משהו שאפשר להזיז, ללחוץ עליו או להריץ.</p>
+    <ol class="stations" id="stations"></ol>
+  </section>
+
+  <section class="wrap-wide" aria-labelledby="how-h">
+    <h2 id="how-h">איך לקרוא</h2>
+    <ol class="how">
+      <li><div><b>התחילו מ״הסיפור בדקה״</b><span class="muted">שש סצנות קצרות. אם יש לכם רק דקה, זה מספיק כדי להבין על מה הוויכוח.</span></div></li>
+      <li><div><b>נסו לפני שקוראים</b><span class="muted">בתחנת האינטואיציה יש כלי שבו אתם פותרים ביד. רק אחר כך האלגוריתם מראה איך הוא עושה את זה.</span></div></li>
+      <li><div><b>לחצו על שורות קוד</b><span class="muted">כל שורה בפסאודו־קוד מוסברת במילים פשוטות, כולל ״למה״ כשהבחירה לא מובנת מאליה.</span></div></li>
+      <li><div><b>הריצו במעבדה</b><span class="muted">תרגיל בסגנון LeetCode עם בדיקות גלויות ונסתרות. הרמזים נפתחים אחד־אחד, והפתרון אחרי ניסיון ראשון.</span></div></li>
+      <li><div><b>מונח עם קו מנוקד?</b><span class="muted">לחצו עליו: הגדרה ודוגמה, בלי לעזוב את העמוד.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="wrap-wide" id="gallery" aria-labelledby="gal-h">
+    <h2 id="gal-h">הפריטים</h2>
+    <div class="filters" id="filters"></div>
+    <div class="gallery" id="cards"><div class="empty">טוען…</div></div>
+  </section>
+</main>
+<footer class="site-footer"><div class="wrap-wide">
+  <p>Hidden Algorithm: האלגוריתם שמתחת לכותרת. כל פריט מבוסס על דיווח עיתונאי ומסוכם במילים שלנו; הדוגמאות, הקוד והחישובים הם שלנו.</p>
+  <p class="small">חלק ממשפחת Desk · <a href="about.html">אודות ושיטה</a></p>
+</div></footer>
+<script src="kit/kit.js"></script>
+<script src="items/data.js"></script>
+<script src="assets/viz.js"></script>
+<script src="assets/home.js"></script>
+<script>Desk.goat(document.querySelector('meta[name="desk-goat"]').content, ".github.io");</script>
+</body>
+</html>

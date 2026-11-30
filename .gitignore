@@ -1,0 +1,6 @@
+interview/
+shots/
+items/*/.docbuild/
+__pycache__/
+*.pyc
+.DS_Store

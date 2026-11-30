@@ -1,0 +1,139 @@
+{
+  "kind": "Lesson sheet · for teacher and student",
+  "title": "The right price for everyone",
+  "subtitle": "Choosing an optimal price: sorting, a linear scan and dynamic programming, through the debate over personalised pricing",
+  "version": "1.0",
+  "audience": "Computer-science students (high school and first year), and interview candidates",
+  "duration": "90 minutes (two 45-minute lessons)",
+  "level": "Intermediate",
+  "prereq": ["Loops and arrays", "Calling a sort function", "Basic Big-O notation"],
+  "materials": ["A computer with a browser (the lab on the site)", "This worksheet", "A whiteboard"],
+  "objectives": [
+    "Frame a pricing question as an optimisation problem: input, output and objective.",
+    "Prove that an optimal price equals one of the input values.",
+    "Implement an O(n log n) solution and explain why the naive one is O(n²).",
+    "Write a recurrence for k price tiers and implement it with dynamic programming.",
+    "Analyse who gains and who loses as tiers are added, and what changes with noise, competition and regulation."
+  ],
+  "story": [
+    "In 2026 several American states (Maryland, Connecticut, New Jersey) passed laws restricting personalised pricing: charging different people different prices for the same product, based on data about them. The Federal Trade Commission opened an inquiry into large firms.",
+    "Reporting in The Economist argues the alarm is overdone: an experiment with the job marketplace ZipRecruiter found that pricing by willingness to pay raised profits while most subscribers paid less. Competition between firms deepens discounts, and fear of public backlash already restrains firms.",
+    "This lesson tests that claim with the algorithm itself."
+  ],
+  "plan": [
+    {"t": "0–10", "phase": "Opening", "teacher": "Present the debate. Ask the class: is a personal price necessarily a higher price?", "student": "Vote and give a one-sentence reason."},
+    {"t": "10–25", "phase": "Explore", "teacher": "The 12 employers (Figure 1). In pairs: find the single price that brings the most revenue. On the site: the slider.", "student": "Fill in a table: price, buyers, revenue (Exercise 1)."},
+    {"t": "25–40", "phase": "Insight", "teacher": "Why does the answer always equal someone's value? The raise-the-price argument. Sorting and the i+1 count (Figures 2–3).", "student": "Put the argument into their own words."},
+    {"t": "40–45", "phase": "Checkpoint", "teacher": "Pseudocode and trace table on the board. Complexity.", "student": "Mark where the sort happens and why it is the expensive part."},
+    {"t": "45–65", "phase": "Lab", "teacher": "Exercise 4 in the site's lab. Explain hidden tests and why an O(n²) solution fails on large input.", "student": "Write, run, fix."},
+    {"t": "65–80", "phase": "Generalise", "teacher": "k tiers: demo (Figure 5), then the dynamic-programming table.", "student": "Complete Exercise 6 by hand."},
+    {"t": "80–90", "phase": "Discuss and close", "teacher": "Who pays less and who pays more? Noise, competition, regulation (Figures 7–8).", "student": "Answer the exit question."}
+  ],
+  "sections": [
+    {"h": "The problem", "p": ["We have n customers. Each customer i has a **willingness to pay** w[i]: the highest price they would accept. If the price p ≤ w[i], they buy; otherwise they do not.", "**Goal:** choose a price p that maximises revenue R(p) = p × |{i : w[i] ≥ p}|. Our example: 12 fictional employers on a job board."], "fig": "guess", "cap": "The 12 employers at a uniform price of $180. Violet: what the seller collects. Green: what the customer keeps. Dashed: does not buy."},
+    {"h": "The insight: the price always touches someone", "p": ["If p sits between two values, we can raise it to the next value above. No buyer drops out and each pays more. So some optimal price equals one of the values in w, and only n candidates need checking.", "The revenue curve shows it: it rises in straight lines and drops at every value. The peaks are exactly the values of w."], "fig": "revcurve", "cap": "Revenue by price. Every peak is a customer's value; the highest is at $180."},
+    {"h": "The algorithm", "p": ["Sort in descending order. At price a[i] exactly the first i+1 customers buy (all are ≥ a[i]), so revenue is a[i] × (i+1): the area of a rectangle. One pass finds the maximum."], "code": "sweep", "table": "scan", "fig": "sweep", "cap": "After sorting: the $180 × 5 = $900 rectangle (solid) against $99 × 8 = $792 (dashed)."},
+    {"h": "Complexity", "p": ["**Naive:** for each of the n prices, count the buyers by scanning all n customers: O(n²).", "**With sorting:** O(n log n) to sort plus O(n) to scan: O(n log n). Extra memory O(1), or O(n) if we sort a copy."], "table": "complexity", "fig": "growth", "cap": "Operations (log scale): O(n²) against O(n log n)."},
+    {"h": "Generalisation: k tiers", "p": ["Up to k prices are allowed, and each customer pays the highest price that is ≤ w[i]. Sort ascending. Define best[j][i]: the maximum revenue from customers i..n-1 using j tiers, with the cheapest tier starting at i.", "best[1][i] = a[i]·(n−i);  best[j][i] = max( a[i]·(n−i),  max over m>i of a[i]·(m−i) + best[j−1][m] ).", "The answer is the maximum in the table. Time O(k·n²), memory O(n) with two rows."], "code": "dp", "table": "dp", "fig": "tiers1", "fig2": "tiers3", "cap": "One price: $900, 5 buyers.", "cap2": "Three tiers ($259, $149, $49): $1,469, 11 buyers, 8 below $180, 3 above it."},
+    {"h": "In the real world", "p": ["**Noisy estimates:** a price above someone's value loses the whole sale. A small safety margin restores revenue (Figure 8).", "**Competition:** in a toy model of two cinema chains, pricing by location lowers the average price from $30 to $20, and no customer pays more than the uniform price (Figure 8).", "**Experiments:** w is learned from price experiments. Small groups mislead.", "**Regulation:** ‘discounts only’ (no price above C) = run the same algorithm on min(w[i], C)."], "fig": "noisy", "cap": "Revenue by estimate error, for three safety margins. Dashed: uniform price.", "fig2": "duel", "cap2": "The cinema model at equilibrium: the price paid at each point on the street, against the $30 uniform price."}
+  ],
+  "exercises": [
+    {"n": 1, "lvl": "Easy", "q": "By hand, compute the revenue from the 12 employers at $99, $149, $180 and $220. Which is best?"},
+    {"n": 2, "lvl": "Easy", "q": "What is the optimal price for w = [50, 40, 40, 10]? What is the revenue?"},
+    {"n": 3, "lvl": "Medium", "q": "Give an example where two different prices produce the same revenue. Which would you choose, and why?"},
+    {"n": 4, "lvl": "Medium", "q": "Implement bestPrice in O(n log n) (in the site's lab). Explain why your solution does not modify the input array."},
+    {"n": 5, "lvl": "Medium", "q": "All values are integers between 1 and 1000. How would you solve it in O(n + 1000) without a comparison sort?"},
+    {"n": 6, "lvl": "Hard", "q": "By hand, compute best[1][i] and best[2][i] for a = [10, 20, 30]. What is the maximum revenue with 2 tiers?"},
+    {"n": 7, "lvl": "Hard", "q": "Implement maxRevenueTiers. What is its complexity? How do you reduce memory to O(n)?"},
+    {"n": 8, "lvl": "Thinking", "q": "A ‘discounts only’ rule: no price above C. Prove that it is enough to replace each w[i] with min(w[i], C) and run the same algorithm."},
+    {"n": 9, "lvl": "Discussion", "q": "With 3 tiers, 8 of 12 pay less than $180 and 3 pay more. Is that fair? What would you want the law to say, and how would you turn it into a constraint in the algorithm?"}
+  ],
+  "answers": [
+    {"n": 1, "a": "$99 → 8 buyers, $792. $149 → 6, $894. $180 → 5, $900. $220 → 4, $880. Best: $180."},
+    {"n": 2, "a": "Sorted: 50, 40, 40, 10. Revenues: 50×1=50, 40×2=80, 40×3=120, 10×4=40. Answer [40, 120]. Note the duplicate: only the second 40 gives the right count."},
+    {"n": 3, "a": "For example [4, 2]: 4×1 = 2×2 = 4. Choose 2: same revenue, more customers served. In code: compare with ≥ while scanning in descending order."},
+    {"n": 4, "a": "See the lab solution. [...w] makes a copy before sort, which sorts in place. A numeric comparator is also required."},
+    {"n": 5, "a": "A counting array cnt[v] per price. Sum from the top: buyers(v) = cnt[v] + buyers(v+1). Revenue at v is v × buyers(v). Total O(n + V)."},
+    {"n": 6, "a": "best[1] = [10·3, 20·2, 30·1] = [30, 40, 30]. best[2][0] = max(30, 10·1+40, 10·2+30) = 50. best[2][1] = max(40, 20·1+30) = 50. best[2][2] = 30. Maximum: 50."},
+    {"n": 7, "a": "Time O(k·n²): k layers, n starts, up to n split points. Each layer depends only on the previous one, so two arrays of length n suffice."},
+    {"n": 8, "a": "Under the rule every price is ≤ C. For a customer with w ≥ C, every price ≤ C is ≤ w, so they behave exactly like a customer with w = C. Customers with w < C are unchanged. Every legal solution earns the same revenue in both problems."},
+    {"n": 9, "a": "There is no single answer. Good directions: a price ceiling (‘discounts only’), disclosure and a reference price, banning sensitive attributes as inputs, and measuring gaps between groups as part of testing."}
+  ],
+  "misconceptions": [
+    {"m": "A personal price is always higher.", "fix": "In the example, 3 tiers lower the price for 8 of 12. People who were priced out get in."},
+    {"m": "You must try every possible price (1, 2, 3, …).", "fix": "Trying the input values is enough. Between two values you can raise the price without losing a buyer."},
+    {"m": "The sort ‘doesn't count’ in the complexity.", "fix": "The sort is the expensive part: O(n log n). The scan is only O(n)."},
+    {"m": "On a revenue tie it doesn't matter which price you pick.", "fix": "Not for revenue, but for customers it does: the lower price serves more people."},
+    {"m": "Dynamic programming is just recursion.", "fix": "It is recursion with memory: each subproblem is solved once and stored in a table."},
+    {"m": "JavaScript's sort() sorts numbers correctly.", "fix": "Without a comparator it sorts as strings: [100, 20].sort() gives [100, 20]."}
+  ],
+  "rubric": {
+    "cols": ["Criterion", "Excellent (4)", "Good (3)", "Basic (2)", "Partial (1)"],
+    "rows": [
+      ["Problem statement", "Input, output, objective and buying rule stated precisely", "One detail missing", "Objective only", "Not stated"],
+      ["Correctness", "Raise-the-price argument and post-sort count, including duplicates", "Correct argument without duplicates", "An example instead of an argument", "No justification"],
+      ["Complexity", "O(n log n) vs O(n²) with explanation, and memory", "Correct time, no memory", "Answer without explanation", "Wrong"],
+      ["Code", "Passes every test, including hidden ones", "Fails one edge case", "Works on the examples only", "Does not run"],
+      ["Discussion", "Analyses who gains and who loses and proposes a constraint", "Sees only one side", "Opinion without reasons", "Did not take part"]
+    ]
+  },
+  "exit": "Exit question: in one sentence, why does an optimal price always equal one customer's willingness to pay?",
+  "glossary": [
+    {"t": "Willingness to pay (WTP)", "d": "The highest price a customer will accept. Above it they do not buy. In the algorithm: w[i]."},
+    {"t": "Revenue", "d": "The money the seller collects: price times number of buyers (or the sum of prices, when they differ)."},
+    {"t": "Consumer surplus", "d": "The gap between what a customer would pay and what they actually pay."},
+    {"t": "Personalised pricing", "d": "Charging different people different prices for the same product at the same time, based on data about them."},
+    {"t": "Dynamic pricing", "d": "A price that changes over time with demand, but is the same for everyone buying at that moment."},
+    {"t": "Price discrimination", "d": "The economic term for charging different prices for the same product. ‘Perfect’ when each customer pays exactly their value."},
+    {"t": "Reference price", "d": "A visible, shared price to compare against, so buyers can judge whether a deal is good."},
+    {"t": "Big-O notation", "d": "How running time or memory grows as the input grows, ignoring machine speed."},
+    {"t": "Dynamic programming", "d": "Solving a problem from solutions to smaller subproblems, stored in a table so nothing is computed twice."},
+    {"t": "Recurrence", "d": "A formula that defines a value in terms of earlier values of the same function."},
+    {"t": "A/B test", "d": "Randomly splitting users into groups, giving each a different version, and comparing outcomes."},
+    {"t": "Equilibrium", "d": "A state in which no player can gain by changing their move alone, given what the others do."},
+    {"t": "Edge case", "d": "An input at the edge of the range: empty, one element, equal values, huge values."}
+  ],
+  "code": {
+    "sweep": [
+      ["function bestPrice(w):", "Input: n values; output: the best price and its revenue."],
+      ["  sort w from high to low", "Afterwards w[0] ≥ w[1] ≥ … ≥ w[n-1], so at price w[i] there are i+1 buyers."],
+      ["  best = 0; bestP = 0", "The best so far; an empty input returns [0, 0]."],
+      ["  for i = 0 to n - 1:", "The candidates are exactly the values in w."],
+      ["    price = w[i]", "The current candidate."],
+      ["    buyers = i + 1", "Customers 0..i all accept w[i]. Duplicates: the later copy carries the full count."],
+      ["    revenue = price * buyers", "The area of the rectangle."],
+      ["    if revenue >= best:", "≥ on purpose: on a tie keep the lower price (later in descending order)."],
+      ["      best = revenue; bestP = price", "Record the new best."],
+      ["  return bestP, best", "In the example: 180 and 900."]
+    ],
+    "dp": [
+      ["function maxRevenueTiers(w, k):", "Input: values and the number of prices allowed."],
+      ["  sort w from low to high", "Tiers cover contiguous runs of customers."],
+      ["  for i = 0 to n - 1:", "Base case, j = 1."],
+      ["    best[1][i] = w[i] * (n - i)", "One tier from i to the end."],
+      ["  for j = 2 to k:", "Each layer uses only the previous one."],
+      ["    for i = 0 to n - 1:", "Where the cheapest tier starts."],
+      ["      best[j][i] = w[i] * (n - i)", "Option A: no split (keeps ‘at most k’)."],
+      ["      for m = i + 1 to n - 1:", "Option B: the next tier starts at m."],
+      ["        cand = w[i] * (m - i) + best[j-1][m]", "i..m-1 pay w[i]; from m on, the best with j-1 tiers."],
+      ["        best[j][i] = max(best[j][i], cand)", "Keep the best option."],
+      ["  return max of best[j][i] over all j, i", "Customers before the chosen start do not buy."]
+    ]
+  },
+  "labels": {
+    "contents": "Contents", "control": "Document control", "objectives": "Learning objectives", "prereq": "Prerequisites", "materials": "Materials",
+    "audience": "Audience", "duration": "Duration", "level": "Level", "version": "Version", "date": "Date", "source": "Source", "status": "Status", "statusV": "Final",
+    "plan": "Lesson plan", "time": "Min", "phase": "Phase", "teacher": "Teacher", "student": "Students", "story": "The story in a minute",
+    "sec": ["Background", "Lesson plan", "Concepts and worked example", "Student worksheet", "Teacher's answer key", "Common misconceptions", "Assessment rubric", "Glossary"],
+    "fig": "Figure", "table": "Table", "code": "Pseudocode, line by line", "line": "Line", "note": "What it does",
+    "scanCols": ["i", "Price a[i]", "Buyers", "Revenue", "Best so far"], "scanCap": "Trace of the scan on the 12 employers (sorted high to low).",
+    "cxCols": ["Approach", "Time", "Extra memory", "n = 10⁵ (≈10⁸ ops/s)"], "cxRows": [["Naive (count per price)", "O(n²)", "O(1)", "≈ 100 s"], ["Sort + scan", "O(n log n)", "O(1) / O(n)", "≈ 0.02 s"], ["Counting (values ≤ V)", "O(n + V)", "O(V)", "≈ 0.01 s"], ["k tiers (DP)", "O(k·n²)", "O(n)", "for n ≤ 500"]],
+    "cxCap": "Complexity at a glance. Timings are rough orders of magnitude, not measurements.",
+    "dpCap": "best[j][i] on the 12 employers (ascending). Highlighted: the maximum, $1,469.", "dpRow": "j",
+    "worksheet": "Answer in the space provided. Show your working.", "name": "Name", "class": "Class",
+    "mis": "Misconception", "fix": "How to address it", "term": "Term", "def": "Definition",
+    "exit": "Exit ticket", "teacherOnly": "For the teacher", "fictional": "All example data are fictional and ours, for illustration only.",
+    "sourceText": "Based on reporting in The Economist, 14 November 2026 (Business section). Summary in our own words; examples, code and calculations are ours.",
+    "page": "Page", "site": "Hidden Algorithm"
+  }
+}

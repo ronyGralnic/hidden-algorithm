@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="he" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>figures</title>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+  /* Static figures for the lesson documents (tools/build_docs.py screenshots each figure#fig-*). */
+  body{background:#fff;background-image:none;margin:0;padding:20px}
+  figure{margin:0 0 30px;width:720px;background:#fff;padding:6px}
+  .svgc .anim{transition:none!important}
+  .svgc text{font-family:Heebo,Arial,sans-serif}
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script src="../kit/kit.js"></script>
+<script>
+  /* ?item=<ID>&lang=he|en : loads the item's data.js and plugin, then renders every HA.figs entry */
+  var q = new URLSearchParams(location.search), ITEM = q.get("item"), LANG = q.get("lang") || "he";
+  document.documentElement.setAttribute("dir", LANG === "he" ? "rtl" : "ltr");
+  function load(src){ return new Promise(function(res, rej){ var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.body.append(s); }); }
+  load("../items/" + ITEM + "/data.js").then(function(){ return load("../assets/viz.js"); })
+    .then(function(){ return load("../items/" + ITEM + "/viz.js"); })
+    .then(function(){
+      var out = document.getElementById("out"), list = [];
+      Object.keys(HA.figs).forEach(function(name){
+        if (name === "tiers"){ list.push(["tiers1", HA.figs.tiers(LANG, 1)]); list.push(["tiers3", HA.figs.tiers(LANG, 3)]); }
+        else list.push([name, HA.figs[name](LANG)]);
+      });
+      list.forEach(function(f){ var fig = document.createElement("figure"); fig.id = "fig-" + f[0]; fig.append(f[1]); out.append(fig); });
+      return document.fonts.ready;
+    }).then(function(){ window.FIGS_READY = true; }, function(e){ window.FIGS_ERROR = String(e); });
+</script>
+</body>
+</html>

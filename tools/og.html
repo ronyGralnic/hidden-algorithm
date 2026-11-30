@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8">
+<link rel="stylesheet" href="../kit/fonts.css">
+<style>
+/* Hidden Algorithm · Open Graph card (1200×630). tools/og.py calls window.fill(data). */
+html,body{margin:0;width:1200px;height:630px;overflow:hidden}
+body{background:#0d0f17;color:#eceef6;font-family:Heebo,Arial,sans-serif;position:relative;
+  background-image:radial-gradient(rgba(236,238,246,.08) 1.2px,transparent 1.4px);background-size:26px 26px}
+.code{position:absolute;left:0;top:0;bottom:0;width:520px;background:#090a10;direction:ltr;text-align:left;
+  font:500 23px/1.75 "IBM Plex Mono",monospace;color:#e7e8f2;padding:70px 40px;box-sizing:border-box;white-space:pre;overflow:hidden}
+.code .k{color:#c6b8ff}.code .c{color:#7f86a3}.code .n{color:#7ee0c7}
+.code .paper{position:absolute;inset:0;background:#f3f4f7;color:#141622;padding:70px 40px;box-sizing:border-box;
+  -webkit-mask-image:radial-gradient(circle 150px at 300px 330px,transparent 98%,#000 100%)}
+.code .paper b{display:block;font:700 64px/1 "Frank Ruhl Libre",serif;margin-top:120px}
+.code .paper i{display:block;height:12px;border-radius:6px;background:#dcdfe8;margin-top:16px;width:80%}
+.ring{position:absolute;left:150px;top:180px;width:300px;height:300px;border-radius:50%;border:5px solid #a996ff;box-shadow:0 0 0 14px rgba(169,150,255,.18)}
+.ring::after{content:"";position:absolute;width:90px;height:20px;border-radius:10px;background:#a996ff;right:-60px;bottom:-10px;transform:rotate(45deg)}
+.txt{position:absolute;right:64px;top:60px;width:560px;display:flex;flex-direction:column;height:510px}
+.brand{font:600 22px/1 "IBM Plex Mono",monospace;color:#a996ff;direction:ltr;text-align:right}
+.badge{align-self:flex-start;margin-top:22px;font:600 22px/1 Heebo;background:#251e48;color:#c6b8ff;padding:10px 16px;border-radius:10px}
+h1{font:700 60px/1.12 "Frank Ruhl Libre",serif;margin:26px 0 14px}
+p{font-size:25px;line-height:1.5;color:#a3a9c0;margin:0}
+.foot{margin-top:auto;display:flex;justify-content:space-between;gap:24px;align-items:flex-end;font:500 20px/1 "IBM Plex Mono",monospace;color:#7f86a3;direction:ltr}
+.foot b{color:#2dd4bf;font-family:Heebo;direction:rtl;line-height:1.3}
+.foot span{white-space:nowrap}
+</style></head>
+<body>
+<div class="code" id="code"></div>
+<div class="ring"></div>
+<div class="txt"><div class="brand">HIDDEN ALGORITHM</div><div class="badge" id="badge"></div><h1 id="title"></h1><p id="sub"></p>
+<div class="foot"><span id="right"></span><b id="left"></b></div></div>
+<script>
+function hl(s){ var c = s.indexOf("//"); var a = c >= 0 ? s.slice(0, c) : s, b = c >= 0 ? s.slice(c) : "";
+  a = a.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\b(\d+)\b/g,'<span class="n">$1</span>').replace(/\b(function|for|return|if|sort|max)\b/g,'<span class="k">$1</span>');
+  return a + (b ? '<span class="c">' + b.replace(/</g,"&lt;") + '</span>' : ""); }
+window.fill = function(d){
+  var code = document.getElementById("code");
+  code.innerHTML = d.code.map(hl).join("\n") + '<div class="paper"><span style="font:600 15px Heebo;letter-spacing:.1em">THE NEWS</span><b dir="ltr">' + d.head + '</b><i></i><i style="width:60%"></i><i></i></div>';
+  ["badge","title","sub","left","right"].forEach(function(k){ document.getElementById(k).textContent = d[k] || ""; });
+  return document.fonts.ready;
+};
+</script>
+</body></html>
