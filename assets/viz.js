@@ -221,6 +221,27 @@
         return h("li", {class:e.tone || ""}, h("span", {class:"y"}, e.y), h("i"), h("span", null, Desk.rich(e.t)));
       })));
     },
+    /* interactive timeline: nodes on a rail, one detail card, auto-tour until touched */
+    timeline2: function(s){
+      var KIND = {pressure:"לחץ לרסן", brake:"בלם", evidence:"ראיה"};
+      var rail = h("ol", {class:"tl2-rail"}), card = h("div", {class:"tl2-card", "aria-live":"polite"}), cur = 0, touched = false;
+      s.items.forEach(function(e, i){
+        rail.append(h("li", {class:"k-" + (e.kind || "evidence")}, h("button", {type:"button", "aria-label":e.y + ": " + String(e.t).replace(/\*\*/g, ""), onclick:function(){ touched = true; pick(i); }},
+          h("span", {class:"dot"}, HA.icon(e.icon || "spark")), h("span", {class:"y", dir:"ltr"}, e.y))));
+      });
+      function pick(i){
+        cur = i; Array.prototype.forEach.call(rail.children, function(li, j){ li.classList.toggle("on", j === i); li.classList.toggle("past", j < i); });
+        var e = s.items[i]; card.innerHTML = "";
+        card.className = "tl2-card k-" + (e.kind || "evidence");
+        card.append(h("div", {class:"tl2-top"}, h("span", {class:"y", dir:"ltr"}, e.y), e.kind ? h("span", {class:"kind"}, KIND[e.kind] || e.kind) : null),
+          h("b", null, Desk.rich(e.t)), e.d ? h("p", null, Desk.rich(e.d)) : null);
+      }
+      pick(0);
+      var el = h("div", {class:"mv tl2"}, rail, card,
+        s.legend ? h("div", {class:"legend"}, Object.keys(KIND).map(function(k){ return h("span", null, h("i", {class:"k-" + k}), KIND[k]); })) : null);
+      if (!HA.reduced) HA.onSeen(el, function(){ var it = setInterval(function(){ if (!el.isConnected || touched) return clearInterval(it); pick((cur + 1) % s.items.length); }, 3600); });
+      return el;
+    },
     street: function(s){
       var W = 360, H = 150, sv = HA.svg(W, H, "street", s.label);
       sv.append(S("rect", {x:10, y:96, width:W - 20, height:14, rx:7, fill:"var(--surface-2)"}));
@@ -257,56 +278,133 @@
     return sv;
   }
 
-  /* ---------- pipeline: where the algorithm hides ---------- */
+  /* ---------- pipeline v2: where the algorithm hides ----------
+     clean row of nodes (icon + short label), one detail panel that follows
+     the selected node, packets that flow along the wire, auto-tour until touched */
   HA.pipeline = function(spec){
-    var n = spec.nodes.length, W = 1000, H = 170, gap = W / n, R = 38;
-    var sv = HA.svg(W, H, "", spec.label);
-    var cards = h("div", {class:"pipe-cards"});
-    var nodes = [];
-    /* RTL: step 01 sits on the right, like the cards under it */
-    var X = function(i){ return W - (gap * i + gap / 2); };
-    for (var i = 0; i < n; i++){
-      if (i < n - 1) sv.append(S("line", {x1:X(i) - R - 6, y1:70, x2:X(i + 1) + R + 6, y2:70, stroke:"var(--line-strong)", "stroke-width":2.5, "marker-end":"url(#pa)"}));
-    }
-    if (spec.loop) sv.append(S("path", {d:"M" + X(n - 1) + " 112 C " + X(n - 1) + " 160, " + X(0) + " 160, " + X(0) + " 112", fill:"none", stroke:"var(--line-strong)", "stroke-width":2, "stroke-dasharray":"6 6", "marker-end":"url(#pa)"}));
-    var defs = S("defs", null, S("marker", {id:"pa", viewBox:"0 0 10 10", refX:8, refY:5, markerWidth:7, markerHeight:7, orient:"auto-start-reverse"}, S("path", {d:"M0 0L10 5L0 10z", fill:"var(--line-strong)"})));
-    sv.prepend(defs);
+    var n = spec.nodes.length, W = 1000, H = 150, gap = W / n, R = 30;
+    var X = function(i){ return W - (gap * i + gap / 2); }; /* RTL: 01 on the right */
+    var sv = HA.svg(W, H, "pipe-svg", spec.label);
+    sv.append(S("line", {x1:X(0), x2:X(n - 1), y1:58, y2:58, class:"wire"}));
+    if (spec.loop) sv.append(S("path", {d:"M" + X(n - 1) + " 90 C " + X(n - 1) + " 140, " + X(0) + " 140, " + X(0) + " 90", class:"wire loop"}));
+    var pk = []; for (var k = 0; k < 5; k++){ var c = S("rect", {width:10, height:4, y:56, rx:2, class:"packet"}); sv.append(c); pk.push({el:c, off:k / 5}); }
+    var nodes = [], detail = h("div", {class:"pipe-detail", "aria-live":"polite"}), cur = 0, touched = false;
     spec.nodes.forEach(function(nd, i){
-      var x = X(i), core = !!nd.core;
-      var g = S("g", {class:"pnode", style:"cursor:pointer", tabindex:0, role:"button", "aria-label":nd.t});
-      g.append(S("circle", {cx:x, cy:70, r:R, fill: core ? "var(--accent)" : "var(--surface)", stroke: core ? "var(--accent)" : "var(--line-strong)", "stroke-width":2}));
-      g.append(S("g", {style:"color:" + (core ? "var(--accent-ink)" : "var(--accent)")}, HA.sicon(nd.icon, x, 70, 34)));
-      g.append(S("text", {x:x, y:22, "text-anchor":"middle", class:"val", text:"0" + (i + 1)}));
+      var x = X(i), g = S("g", {class:"pnode" + (nd.core ? " core" : ""), tabindex:0, role:"button", "aria-label":Desk.plain ? nd.t : String(nd.t).replace(/\[\[[^|\]]+\|?([^\]]*)\]\]/g, "$1")});
+      g.append(S("circle", {cx:x, cy:58, r:R, class:"ring"}), S("g", {class:"ic"}, HA.sicon(nd.icon, x, 58, 28)));
+      g.append(S("text", {x:x, y:12, "text-anchor":"middle", class:"num", text:"0" + (i + 1)}));
+      g.append(HA.htext(x, 112, nd.short || "", {class:"cap"}));
+      g.addEventListener("click", function(){ touched = true; pick(i); });
+      g.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); touched = true; pick(i); } });
       sv.append(g); nodes.push(g);
-      var card = h("div", {class:"pipe-card" + (core ? " core" : ""), tabindex:0},
-        h("b", null, h("span", {class:"n"}, "0" + (i + 1)), Desk.rich(nd.t)), h("span", null, Desk.rich(nd.d)), nd.story ? h("span", {class:"story"}, "בסיפור: ", Desk.rich(nd.story)) : null);
-      cards.append(card);
-      function on(){ cards.querySelectorAll(".pipe-card").forEach(function(c, j){ c.classList.toggle("on", j === i); }); }
-      g.addEventListener("click", on); card.addEventListener("mouseenter", on); card.addEventListener("focus", on);
-      g.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); on(); } });
     });
-    /* particles */
-    var dots = [];
-    for (var k = 0; k < 6; k++){ var d = S("circle", {r:5, cy:70, cx:-20, fill:"var(--t-best)", opacity:.85}); sv.append(d); dots.push({el:d, off:k / 6}); }
-    if (!HA.reduced){
-      var running = false;
-      HA.onSeen(sv, function(){ running = true; requestAnimationFrame(loop); });
-      var t0 = performance.now();
-      var loop = function(now){
-        if (!sv.isConnected) return;
-        var t = ((now - t0) / 7000);
-        dots.forEach(function(d){
-          var p = (t + d.off) % 1, x = X(0) - p * gap * (n - 1);
-          var seg = Math.floor(p * (n - 1)), within = (p * (n - 1)) - seg;
-          var inside = within < (R / gap) || within > 1 - (R / gap);
-          d.el.setAttribute("cx", x); d.el.setAttribute("opacity", inside ? 0 : .85);
-        });
-        var active = Math.floor(((t % 1) * (n - 1)) + .5);
-        nodes.forEach(function(g, i){ g.firstChild.setAttribute("stroke-width", i === active ? 4 : 2); });
-        if (running) requestAnimationFrame(loop);
-      };
+    function pick(i){
+      cur = i; nodes.forEach(function(g, j){ g.classList.toggle("on", j === i); });
+      var nd = spec.nodes[i]; detail.innerHTML = "";
+      detail.append(h("span", {class:"pd-n", dir:"ltr"}, "STEP 0" + (i + 1) + (nd.core ? " · THE ALGORITHM" : "")),
+        h("b", null, Desk.rich(nd.t)), h("p", null, Desk.rich(nd.d)), nd.story ? h("p", {class:"story"}, h("span", {class:"tag-m", dir:"ltr"}, "IN THE STORY"), h("span", null, Desk.rich(nd.story))) : null);
     }
-    return h("div", {class:"pipe"}, sv, cards);
+    pick(spec.start || 0);
+    var t0 = performance.now(), last = 0;
+    if (!HA.reduced) HA.onSeen(sv, function(){
+      (function loop(now){
+        if (!sv.isConnected) return;
+        var t = (now - t0) / 6000;
+        pk.forEach(function(d){ var q = (t + d.off) % 1; d.el.setAttribute("x", X(0) - q * (X(0) - X(n - 1)) - 5); });
+        if (!touched && now - last > 3400){ last = now; pick((cur + 1) % n); }
+        requestAnimationFrame(loop);
+      })(performance.now());
+    });
+    return h("div", {class:"pipe"}, sv, detail);
+  };
+
+  /* ---------- I/O: an array flies into a function and an answer comes out ---------- */
+  HA.io = function(b){
+    var chips = h("div", {class:"io-in", dir:"ltr"}, (b.items || []).map(function(v, i){ return h("span", {class:"io-chip", style:{"--i":i}}, String(v)); }));
+    var fn = h("div", {class:"io-fn", dir:"ltr"}, h("span", {class:"io-sig"}, b.fn || "solve(w)"), h("span", {class:"io-gear", "aria-hidden":"true"}, h("i"), h("i"), h("i")));
+    var out = h("div", {class:"io-out", dir:"ltr"}, (b.outputs || []).map(function(o){ return h("span", {class:"io-res"}, h("small", null, o.k), h("b", null, o.v)); }));
+    var box = h("div", {class:"io2"},
+      h("div", {class:"io-col"}, h("span", {class:"io-lbl"}, h("span", {class:"tag-m", dir:"ltr"}, "INPUT"), Desk.rich(b.in)), chips),
+      h("div", {class:"io-col mid"}, fn),
+      h("div", {class:"io-col"}, h("span", {class:"io-lbl"}, h("span", {class:"tag-m", dir:"ltr"}, "OUTPUT"), Desk.rich(b.out)), out));
+    if (!HA.reduced) HA.onSeen(box, function(){ box.classList.add("run"); });
+    else box.classList.add("run", "still");
+    return h("div", null, b.lead ? h("p", {class:"io-lead"}, Desk.rich(b.lead)) : null, box, b.note ? h("p", {class:"small muted io-note"}, Desk.rich(b.note)) : null);
+  };
+
+  /* ---------- complexity tiles: notation, where the time goes, memory ---------- */
+  HA.cx = function(b){
+    return h("div", {class:"cx2"}, b.tiles.map(function(t){
+      var parts = t.parts ? h("div", {class:"cx-parts", dir:"ltr"}, t.parts.map(function(pt){ return h("span", {style:{flex:pt.w, background:"var(--" + (pt.c || "t-cur") + ")"}, title:pt.l}, h("small", null, pt.l)); })) : null;
+      return h("div", {class:"cx-tile2"},
+        h("span", {class:"cx-k", dir:"ltr"}, t.kind || ""), h("span", {class:"big", dir:"ltr"}, t.big), h("span", {class:"l"}, Desk.rich(t.l)), parts,
+        h("ul", null, t.pts.map(function(p){ return h("li", null, Desk.rich(p)); })));
+    }));
+  };
+
+  /* ---------- reasoning chain: premises → conclusion ---------- */
+  HA.chain = function(c){
+    var el = h("div", {class:"chain"},
+      c.title ? h("h3", {class:"chain-t"}, HA.icon("lens"), Desk.rich(c.title)) : null,
+      c.lead ? h("p", {class:"chain-lead"}, Desk.rich(c.lead)) : null,
+      h("ol", {class:"premises"}, c.premises.map(function(p, i){
+        return h("li", {class:"premise", style:{"--i":i}}, h("span", {class:"pn", dir:"ltr"}, "P" + (i + 1)),
+          h("span", null, h("b", null, Desk.rich(p.t)), p.d ? h("small", null, Desk.rich(p.d)) : null, p.ref ? h("em", {class:"ref"}, Desk.rich(p.ref)) : null),
+          p.check ? h("span", {class:"check-badge", dir:"ltr"}, "TESTABLE") : null);
+      })),
+      h("div", {class:"chain-arrow", "aria-hidden":"true"}, h("i")),
+      h("div", {class:"conclusion"}, h("span", {class:"tag-m", dir:"ltr"}, "THEREFORE"), h("p", null, Desk.rich(c.conclusion))),
+      c.test ? h("div", {class:"chain-test"}, HA.icon("flask"), h("span", null, Desk.rich(c.test))) : null);
+    if (!HA.reduced) HA.onSeen(el, function(){ el.classList.add("go"); }); else el.classList.add("go");
+    return el;
+  };
+
+  /* ---------- chapters: a guided story, one day at a time, with missions ----------
+     plugins report their state with HA.emit(host, {...}); a mission step is done
+     once its condition {k, op, v} (or a list of them) has been true */
+  HA.emit = function(host, detail){ try { host.dispatchEvent(new CustomEvent("ha-state", {bubbles:true, detail:detail})); } catch(e){} };
+  function test(cond, st){
+    var list = cond instanceof Array ? cond : [cond];
+    return list.every(function(c){
+      var v = st[c.k];
+      switch (c.op){ case ">=": return v >= c.v; case "<=": return v <= c.v; case ">": return v > c.v; case "<": return v < c.v; case "!=": return v !== c.v; default: return v === c.v; }
+    });
+  }
+  HA.chapters = function(b, mkPlugin){
+    var tabs = h("div", {class:"ch-tabs", role:"tablist"}), stage = h("div", {class:"ch-stage"}), cur = 0;
+    var done = b.items.map(function(){ return false; });
+    var built = b.items.map(function(c, i){
+      var steps = (c.mission && c.mission.steps) || [], ok = steps.map(function(){ return false; });
+      var ul = h("ol", {class:"m-steps"}, steps.map(function(s){ return h("li", null, h("span", {class:"box", "aria-hidden":"true"}), h("span", null, Desk.rich(s.t))); }));
+      var banner = h("div", {class:"m-done", hidden:true}, HA.icon("check"), h("span", null, Desk.rich(c.learned || "המשימה הושלמה.")));
+      var nextBtn = i < b.items.length - 1 ? h("button", {type:"button", class:"btn primary ch-next"}, "ל" + b.items[i + 1].day, HA.icon("next")) : null;
+      if (nextBtn) nextBtn.addEventListener("click", function(){ go(i + 1, true); });
+      var viz = c.viz ? mkPlugin(c.viz.name, c.viz.spec) : null;
+      var pane = h("article", {class:"chapter", role:"tabpanel"},
+        h("header", {class:"ch-head"}, h("span", {class:"ch-day"}, c.day), h("h3", null, Desk.rich(c.title))),
+        h("div", {class:"ch-story"}, (c.story || []).map(function(t, k){ return h("p", {class: k === 0 ? "lede-s" : ""}, Desk.rich(t)); }),
+          c.who ? h("p", {class:"ch-who"}, h("span", {class:"av", "aria-hidden":"true"}, c.who.initials || "?"), h("span", null, h("b", null, c.who.name), " · ", c.who.role)) : null),
+        steps.length ? h("div", {class:"mission"}, h("span", {class:"tag-m", dir:"ltr"}, "MISSION"), h("b", null, Desk.rich(c.mission.title)), ul) : null,
+        viz, banner, h("div", {class:"ch-foot"}, nextBtn));
+      if (viz) pane.addEventListener("ha-state", function(e){
+        var st = e.detail || {}, changed = false;
+        steps.forEach(function(s, k){ if (!ok[k] && (k === 0 || ok[k - 1]) && test(s.cond, st)){ ok[k] = true; changed = true; ul.children[k].classList.add("ok"); } });
+        if (changed && ok.every(Boolean)){ banner.hidden = false; done[i] = true; tabs.children[i].classList.add("done"); }
+      });
+      if (!steps.length){ banner.hidden = !c.learned; done[i] = true; }
+      return pane;
+    });
+    b.items.forEach(function(c, i){
+      tabs.append(h("button", {type:"button", role:"tab", class:"ch-tab", onclick:function(){ go(i, true); }}, h("span", {class:"d"}, c.day), h("span", {class:"t"}, Desk.rich(c.tab || c.title))));
+    });
+    function go(i, scroll){
+      cur = i; stage.innerHTML = ""; stage.append(built[i]);
+      Array.prototype.forEach.call(tabs.children, function(t, j){ t.setAttribute("aria-selected", j === i ? "true" : "false"); t.classList.toggle("on", j === i); });
+      if (scroll){ var r = tabs.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * .6) tabs.scrollIntoView({block:"start", behavior: HA.reduced ? "auto" : "smooth"}); }
+      window.dispatchEvent(new Event("resize"));
+    }
+    go(0);
+    return h("div", {class:"chapters"}, b.intro ? h("p", {class:"ch-intro"}, Desk.rich(b.intro)) : null, tabs, stage);
   };
 
   /* ---------- families: uniform / dynamic / personal ---------- */
@@ -558,20 +656,21 @@
   /* ---------- interview chat ---------- */
   HA.register("mini", function(host, spec){ host.append(HA.mini[spec.type](spec)); });
 
-  HA.chat = function(qa){
+  HA.chat = function(qa, o){
+    o = o || {};
     var tabs = h("div", {class:"chat-tabs", role:"tablist"}), body = h("div", {class:"chat-body", "aria-live":"polite"});
     var tok = 0;
     function show(i){
       var my = ++tok;
       tabs.querySelectorAll("button").forEach(function(b, j){ b.setAttribute("aria-pressed", j === i ? "true" : "false"); b.setAttribute("aria-selected", j === i ? "true" : "false"); });
       var q = qa[i]; body.innerHTML = "";
-      body.append(h("div", {class:"bub q"}, h("span", {class:"who"}, "המראיין"), Desk.rich(q.q)));
+      body.append(h("div", {class:"bub q"}, h("span", {class:"who"}, o.asker || "השואל"), Desk.rich(q.q)));
       var typing = h("div", {class:"bub a"}, h("span", {class:"typing"}, h("i"), h("i"), h("i")));
       body.append(typing);
       setTimeout(function(){
         if (my !== tok) return; typing.remove();
-        body.append(h("div", {class:"bub a"}, h("span", {class:"who"}, "אתם"), h("ul", null, q.pts.map(function(p){ return h("li", null, Desk.rich(p)); }))));
-        if (q.tip) body.append(h("div", {class:"bub tip"}, h("b", null, "מה הוא בודק: "), Desk.rich(q.tip)));
+        body.append(h("div", {class:"bub a"}, h("span", {class:"who"}, o.you || "אתם"), h("ul", null, q.pts.map(function(p){ return h("li", null, Desk.rich(p)); }))));
+        if (q.tip) body.append(h("div", {class:"bub tip"}, h("b", null, (o.tipLabel || "למה זה חשוב") + ": "), Desk.rich(q.tip)));
       }, HA.reduced ? 0 : 650);
     }
     qa.forEach(function(q, i){ tabs.append(h("button", {type:"button", class:"chip", role:"tab", onclick:function(){ show(i); }}, (i + 1) + ". " + (q.short || q.q).replace(/\*\*/g, ""))); });

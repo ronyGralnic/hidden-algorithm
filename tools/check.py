@@ -36,7 +36,19 @@ def expect(pg, js, timeout=4000):
 def item_suite(pg, tag, item):
     P = lambda name, cond, extra="": ok(f"{tag} · {name}", cond, extra)
     pg.evaluate("document.querySelectorAll('.rv').forEach(e=>e.classList.add('in'))")
-    P("hero lens", pg.locator(".xray .under").count() == 1)
+    P("hero engine scene", pg.locator(".hero-scene svg.engine").count() == 1)
+    P("case bar + case file", pg.locator(".casebar").count() == 1 and pg.locator(".casefile > div").count() == 4)
+    P("roadmap: 8 stations + takeaways", pg.locator(".roadmap a[data-s]").count() == 9)
+    m = pg.locator(".plug-usmap"); m.locator("path.st.on").nth(1).dispatch_event("click")
+    P("US map: marked states explain", m.locator("path.st.on").count() == 5 and len(m.locator(".map-tip").inner_text()) > 20)
+    P("personas: two phones", pg.locator(".plug-personas .phone").count() == 2)
+    P("four everyday mechanisms", pg.locator(".plug-vignettes .vg").count() == 4)
+    ex = pg.locator(".plug-experiment"); ex.locator(".exp-seg button").nth(2).click()
+    P("experiment stage 3", ex.locator(".exp-res.show").count() == 1)
+    P("timeline: six events", pg.locator(".tl2-rail li").count() == 6)
+    P("reasoning chain: 3 premises → conclusion", pg.locator(".chain .premise").count() == 3 and pg.locator(".chain .conclusion").count() == 1)
+    P("investigation threads", pg.locator(".thread").count() >= 12)
+    P("I/O block", pg.locator(".io2 .io-chip").count() == 12 and pg.locator(".io2 .io-res").count() == 3)
     pg.wait_for_timeout(300)
     P("trailer lines", pg.locator(".trailer p").count() == len(item["hero"]["lines"]) + 1)
     # glossary
@@ -47,6 +59,13 @@ def item_suite(pg, tag, item):
     g = pg.locator(".plug-price-guess")
     g.locator("input[type=range]").evaluate("(e)=>{e.value=180;e.dispatchEvent(new Event('input'))}")
     P("price-guess finds $900", "$900" in g.locator(".ro.acc .v").inner_text() and g.locator(".verdict.win").count() == 1)
+    P("price-guess: two charts side by side", g.locator(".side2 .fig").count() == 2)
+    g.locator(".sol-ctl button").click(); pg.wait_for_timeout(100)
+    P("solution reveal with 3 candidates", g.locator(".solution-box .sol-cell").count() == 3 and g.locator(".sol-cell.best").count() == 1)
+    P("limbo + ticket groups", pg.locator(".plug-limbo svg").count() == 1 and pg.locator(".plug-groups .gd").count() == 12)
+    pr = pg.locator(".plug-proof")
+    for _ in range(2): pr.locator(".player-ctl .btn.primary").click()
+    P("proof frames step", "3/4" in pr.locator(".proof-cap").inner_text())
     # price-sweep
     sw = pg.locator(".plug-price-sweep")
     for _ in range(4): sw.locator(".player-ctl .btn").nth(2).click()
@@ -57,9 +76,6 @@ def item_suite(pg, tag, item):
     t = pg.locator(".plug-tiers").first
     t.locator(".seg button").nth(2).click()
     P("tiers k=3 → $1,469", "$1,469" in t.locator(".ro.acc .v").inner_text())
-    t2 = pg.locator(".plug-tiers").nth(1)
-    before = t2.locator(".ro.acc .v").inner_text(); t2.locator("button.chip").click(); after = t2.locator(".ro.acc .v").inner_text()
-    P("cap toggle changes revenue", before != after, f"{before}→{after}")
     # dp table
     d = pg.locator(".plug-dp-table")
     d.locator(".player-ctl .btn").nth(1).click(); pg.wait_for_timeout(100)
@@ -70,22 +86,33 @@ def item_suite(pg, tag, item):
     gr = pg.locator(".growth").first; out0 = gr.locator("output").inner_text()
     gr.locator("input[type=range]").evaluate("(e)=>{e.value=6;e.dispatchEvent(new Event('input'))}")
     P("growth slider", gr.locator("output").inner_text() != out0)
-    # noisy
+    # real world: five days with missions
+    tabs = pg.locator(".ch-tab"); P("five chapters", tabs.count() == 5)
+    tabs.nth(0).click()
     n = pg.locator(".plug-noisy")
+    n.locator("input[type=range]").nth(0).evaluate("(e)=>{e.value=30;e.dispatchEvent(new Event('input'))}")
     n.locator("input[type=range]").nth(1).evaluate("(e)=>{e.value=20;e.dispatchEvent(new Event('input'))}")
     rev = int(n.locator(".ro.acc .v").inner_text().replace("$", "").replace(",", ""))
-    P("noisy margin recovers revenue", rev > 900, str(rev))
-    # abtest
+    P("day 1: margin recovers revenue", rev > 900, str(rev))
+    P("day 1: mission complete", pg.locator(".chapter .m-steps li.ok").count() == 2 and pg.locator(".chapter .m-done:not([hidden])").count() == 1)
+    tabs.nth(1).click()
     a = pg.locator(".plug-abtest"); a.locator("button.btn.primary").click()
-    P("abtest new run", a.locator(".ro .v").first.inner_text() == "2")
-    # duel
+    P("day 2: abtest new run", a.locator(".ro .v").first.inner_text() == "2")
+    tabs.nth(2).click()
     du = pg.locator(".plug-duel")
     du.locator(".seg button").nth(1).click()
     for _ in range(40):
         b = du.locator(".chips .btn").first
         if b.is_disabled(): break
         b.click()
-    P("duel reaches equilibrium", "שיווי משקל" in du.locator(".verdict").inner_text() and "$20" in du.locator(".ro.acc .v").inner_text())
+    P("day 3: duel reaches equilibrium", "שיווי משקל" in du.locator(".verdict").inner_text() and "$20" in du.locator(".ro.acc .v").inner_text())
+    P("day 3: mission complete", pg.locator(".chapter .m-done:not([hidden])").count() == 1)
+    tabs.nth(3).click()
+    t2 = pg.locator(".chapter .plug-tiers"); t2.locator(".seg button").nth(2).click()
+    before = t2.locator(".ro.acc .v").inner_text(); t2.locator("button.chip").click(); after = t2.locator(".ro.acc .v").inner_text()
+    P("day 4: cap toggle $1,469 → $1,344", before == "$1,469" and after == "$1,344", f"{before}→{after}")
+    P("chapters marked done", pg.locator(".ch-tab.done").count() >= 3)
+    tabs.nth(4).click()
     # lab
     lab = pg.locator(".lab").first
     sol = pg.evaluate("DESK_ITEM.lab.problems[0].solution.lines.map(l=>l.c).join('\\n')")
@@ -100,6 +127,11 @@ def item_suite(pg, tag, item):
     P("hint opens", pg.locator(".hint").count() >= 1)
     lab.locator(".lab-foot .btn").nth(1).click()
     P("solution walkthrough opens", pg.locator(".solution:not([hidden]) .walk").count() >= 1)
+    seg = pg.locator(".solution:not([hidden]) .lang-seg button")
+    if seg.count() == 2:
+        seg.nth(1).click(); P("python version shown", "def best_price" in pg.locator(".solution:not([hidden])").first.inner_text())
+    else: P("python version shown", False)
+    P("why-JS note", pg.locator("details.why-js").count() == 1)
     pg.locator(".lab-tabs button").nth(1).click()
     lab2 = pg.locator(".lab").nth(1)
     sol2 = pg.evaluate("DESK_ITEM.lab.problems[1].solution.lines.map(l=>l.c).join('\\n')")
@@ -123,8 +155,11 @@ def item_suite(pg, tag, item):
 def home_suite(pg, tag, base, proto):
     P = lambda name, cond, extra="": ok(f"{tag} · {name}", cond, extra)
     P("gallery cards", pg.locator(".icard").count() >= 1)
-    P("home lens", pg.locator(".xray .under").count() == 1)
-    P("five stations", pg.locator(".stations li").count() == 5)
+    P("home terminal", pg.locator(".hero2-term .tty").count() == 1)
+    P("protocol program: 8 stations", pg.locator(".proto-code li:not(.fixed)").count() == 8)
+    pg.locator(".proto-code li:not(.fixed)").nth(4).click()
+    P("protocol line explains", "בעולם האמיתי" in pg.locator(".proto-side").inner_text())
+    P("case --help: 5 options", pg.locator(".hl-row").count() == 5)
     pg.locator(".search").fill("zzzz"); P("search empty state", pg.locator(".empty").count() == 1)
     pg.locator(".search").fill("")
     pg.locator(".filters .group").first.locator(".chip").nth(1).click(); P("family filter", pg.locator(".icard").count() >= 1)
@@ -147,6 +182,7 @@ def main():
                         for name, path in pages:
                             tag = f"{name} {proto} {w} {theme}"
                             ctx = b.new_context(viewport={"width": w, "height": 900}, color_scheme=theme)
+                            ctx.add_init_script(f"try{{localStorage.setItem('desk-theme','{theme}')}}catch(e){{}}")
                             pg = ctx.new_page(); errs = []
                             pg.on("console", lambda m, e=errs: e.append(m.text) if m.type == "error" else None)
                             pg.on("pageerror", lambda x, e=errs: e.append("pageerror: " + str(x)))

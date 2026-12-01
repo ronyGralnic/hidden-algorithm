@@ -23,7 +23,7 @@ BASE = "https://ronygralnic.github.io/hidden-algorithm/"
 MARK = ('<svg class="brand-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">'
         '<circle cx="13.5" cy="13.5" r="9.5"/><path d="M20.5 20.5L29 29" stroke-linecap="round"/>'
         '<path d="M10 10.5l-2.6 3 2.6 3M17 10.5l2.6 3-2.6 3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>')
-BLOCKS = {"p", "callout", "plugin", "pipeline", "families", "oneline", "insights", "walk", "growth", "complexity", "sub", "complic"}
+BLOCKS = {"p", "callout", "thread", "chapters", "chain", "plugin", "pipeline", "families", "oneline", "insights", "walk", "growth", "complexity", "sub", "complic"}
 STATIONS = ["minute", "where", "intuition", "formal", "real", "lab", "interview", "rebuild"]
 
 def strip_markup(s):
@@ -95,6 +95,10 @@ def main():
     entry["headline"] = d["headline"]["en"]
     entry["cover"] = d["headline"]["code"][1:6]
     entry["og"] = f"items/{item_id}/og.png"
+    if d.get("case"):  # home terminal: case number and one-line diagnosis (English, mono)
+        entry["case"] = d["case"].get("no")
+        for k in ("symptom", "suspect", "verdict"):
+            if d["case"].get(k): entry[k] = d["case"][k]
     idx["items"] = [e for e in idx["items"] if e["id"] != item_id] + [entry]
     idx["items"].sort(key=lambda e: (e["issue"], e["id"]), reverse=True)
     idx_path.write_text(json.dumps(idx, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

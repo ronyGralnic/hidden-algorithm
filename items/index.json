@@ -37,7 +37,11 @@
         "  for i = 0 to n - 1:",
         "    revenue = w[i] * (i + 1)"
       ],
-      "og": "items/2026-11-14-49/og.png"
+      "og": "items/2026-11-14-49/og.png",
+      "case": "ALGO-049",
+      "symptom": "same job board, two prices",
+      "suspect": "sort + sweep, O(n log n)",
+      "verdict": "personal ≠ pricier: 8 of 12 pay less. open →"
     }
   ]
 }

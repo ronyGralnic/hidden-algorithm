@@ -173,8 +173,8 @@ def build_html(c, lang, meta, figs, base, pages=None):
 @page {{ size:A4; margin:18mm 16mm 18mm; }}
 body {{ font:10pt/1.55 Heebo, Arial, sans-serif; color:#141622; margin:0; }}
 h1,h2,h3 {{ font-family:"Frank Ruhl Libre", Georgia, serif; line-height:1.2; }}
-h2 {{ font-size:17pt; margin:0 0 4mm; padding-bottom:2mm; border-bottom:.5mm solid #5a3fd6; break-after:avoid; }}
-h2 .no {{ display:inline-block; min-width:9mm; color:#5a3fd6; font-family:"IBM Plex Mono", monospace; font-size:13pt; }}
+h2 {{ font-size:17pt; margin:0 0 4mm; padding-bottom:2mm; border-bottom:.5mm solid #a35a00; break-after:avoid; }}
+h2 .no {{ display:inline-block; min-width:9mm; color:#a35a00; font-family:"IBM Plex Mono", monospace; font-size:13pt; }}
 h3 {{ font-size:12pt; margin:5mm 0 2mm; break-after:avoid; color:#141622; }}
 .mk {{ font-size:1px; color:#fff; }}
 p {{ margin:0 0 2.2mm; }}
@@ -186,7 +186,7 @@ p {{ margin:0 0 2.2mm; }}
 .cover .cimg {{ width:100%; margin:8mm 0; border:.3mm solid #dcdfe8; border-radius:2mm; }}
 .metagrid {{ display:grid; grid-template-columns:repeat(2,1fr); gap:3mm; margin-top:auto; }}
 .metagrid div {{ background:#f3f4f7; border-radius:2mm; padding:3mm 4mm; }}
-.metagrid b {{ display:block; font-size:8pt; color:#5a3fd6; }}
+.metagrid b {{ display:block; font-size:8pt; color:#a35a00; }}
 .note {{ color:#545b70; font-size:8.5pt; }}
 table {{ width:100%; border-collapse:collapse; margin:1mm 0 4mm; font-size:8.8pt; break-inside:auto; }}
 th {{ background:#141622; color:#fff; font-weight:600; padding:1.6mm 2mm; text-align:start; }}
@@ -208,14 +208,14 @@ figcaption {{ font-size:8.6pt; color:#545b70; margin-top:1.2mm; }}
 ul, ol {{ padding-inline-start:5mm; margin:0 0 3mm; }} li {{ margin-bottom:1mm; }}
 .toc {{ list-style:none; padding:0; }}
 .toc li {{ display:flex; gap:3mm; align-items:baseline; padding:1.6mm 0; border-bottom:.25mm dotted #c2c7d6; }}
-.toc .tn {{ color:#5a3fd6; font:600 10pt "IBM Plex Mono", monospace; min-width:6mm; }}
+.toc .tn {{ color:#a35a00; font:600 10pt "IBM Plex Mono", monospace; min-width:6mm; }}
 .toc .dots {{ flex:1; }} .toc .tp {{ font-family:"IBM Plex Mono", monospace; }}
 .namebox {{ display:flex; justify-content:space-between; border:.3mm solid #c2c7d6; border-radius:2mm; padding:3mm 4mm; margin-bottom:3mm; }}
 .ex {{ margin:0 0 4mm; break-inside:avoid; }}
-.badge {{ display:inline-block; min-width:5.5mm; text-align:center; background:#5a3fd6; color:#fff; border-radius:1.2mm; font:600 8.5pt "IBM Plex Mono", monospace; padding:.4mm 1mm; margin-inline-end:2mm; }}
-.lvl {{ font-size:7.8pt; color:#5a3fd6; border:.25mm solid #5a3fd6; border-radius:1mm; padding:0 1.2mm; margin-inline-end:1.5mm; }}
+.badge {{ display:inline-block; min-width:5.5mm; text-align:center; background:#a35a00; color:#fff; border-radius:1.2mm; font:600 8.5pt "IBM Plex Mono", monospace; padding:.4mm 1mm; margin-inline-end:2mm; }}
+.lvl {{ font-size:7.8pt; color:#a35a00; border:.25mm solid #a35a00; border-radius:1mm; padding:0 1.2mm; margin-inline-end:1.5mm; }}
 .line {{ border-bottom:.25mm solid #c2c7d6; height:7.5mm; }}
-.exit {{ border:.4mm solid #5a3fd6; border-radius:2mm; padding:3mm 4mm; background:#f5f2ff; break-inside:avoid; }}
+.exit {{ border:.4mm solid #a35a00; border-radius:2mm; padding:3mm 4mm; background:#f5f2ff; break-inside:avoid; }}
 .teacher {{ background:#fff4c4; border-radius:1.5mm; padding:1.5mm 3mm; display:inline-block; font-weight:600; font-size:8.6pt; }}
 .ans {{ display:flex; gap:2mm; align-items:flex-start; margin-bottom:2.5mm; break-inside:avoid; }} .ans p {{ margin:0; }}
 .src {{ margin-top:6mm; border-top:.3mm solid #dcdfe8; padding-top:2mm; color:#545b70; font-size:8.5pt; }}

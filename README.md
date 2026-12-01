@@ -32,10 +32,15 @@ tools/                          build_item.py · build_docs.py · og.py · check
 אין צורך לגעת בקוד המנוע.
 
 ## בלוקים בתחנות (`where` / `intuition` / `formal` / `real` → `blocks[]`)
-`p`, `callout`, `sub`, `plugin {name, spec, title, lead, after}`, `pipeline {nodes[], loop}`, `families {items[]}`, `oneline {in, out}`, `insights {items[{t, d, why, viz}]}`, `walk {code{title, lines[{c, e, why}]}}`, `growth {fns[], noteTpl}`, `complexity {tiles[]}`, `complic {items[{icon, t, d, viz, fix}]}`.
+`p`, `callout`, `sub`, `thread {found, next}` (חוט החקירה בין חלקים), `plugin {name, spec, title, lead, after, wide}`, `pipeline {nodes[{icon, short, t, d, story, core}], loop}`, `families {items[]}`, `oneline {lead, items[], fn, in, out, outputs[{k, v}], note}` (קלט ← פונקציה ← פלט), `insights {intro, label, items[{t, d, why, viz}]}`, `walk {code{title, lines[{c, e, why}]}}`, `growth {fns[], noteTpl}`, `complexity {tiles[{kind, big, l, parts[{w, c, l}], pts[]}]}`, `chain {title, lead, premises[{t, d, ref, check}], conclusion, test}` (שרשרת נימוק), `chapters {intro, items[{day, tab, title, story[], who, mission{title, steps[{t, cond}]}, viz{name, spec}, learned}]}` (סיפור מודרך עם משימות; תוסף מדווח מצב ב-`HA.emit(host, {...})` ותנאי צעד הוא `{k, op, v}`), `complic {items[{icon, t, d, viz, fix}]}`.
+
+ברמת הפריט: `case {no, status, symptom, suspect, verdict}` (פס התיק ומסוף הבית), `hero.viz {name, spec}`, `bridges.<station> {found, next}`, `stationTitles`, `minute.scenes[{title, text[], viz, wide}]` + `minute.chain`, `lab.why {q, a[]}`, `solution.py[{c, e}]` (גרסת פייתון לקריאה), `interview {asker, you, tipLabel, qa[]}`, `takes[{kind, label, icon, head, text, life}]`.
 
 ## מעבדה (`lab.problems[]`)
 `id, fn, title, level, lvl, story, statement, examples[{in, out, why}], constraints[], starter, tests{visible[], hidden[], random{name, count, gen, ref, refFn}}, hints[], solution{intro, complexity, lines[{c, e, why}]}`. הקוד רץ רק בדפדפן של הקורא.
+
+## קרדיטים
+מפת ארה״ב (`usmap` בפריט 2026-11-14-49): גבולות מדינות מ-US Census Bureau דרך us-atlas (רשות הציבור), מוקטנים.
 
 ## פרטיות
 GoatCounter (`hidden-algorithm`) נטען רק על `*.github.io`, בלי עוגיות.

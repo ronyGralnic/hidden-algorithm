@@ -100,6 +100,21 @@
 
   function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){ return null; } }
 
+  /* the solution in JavaScript (runs here) and, for reading, the same logic in Python */
+  function langTabs(p){
+    var js = HA.walk({title: p.fn + ".js", lines: p.solution.lines});
+    if (!p.solution.py) return js;
+    var py = HA.walk({title: p.fn + ".py", lines: p.solution.py}); py.hidden = true;
+    var seg = h("div", {class:"seg lang-seg", role:"group", "aria-label":"שפה"});
+    [["JavaScript", js], ["Python", py]].forEach(function(o, i){
+      seg.append(h("button", {type:"button", "aria-pressed": i === 0 ? "true" : "false", onclick:function(){
+        js.hidden = i !== 0; py.hidden = i !== 1;
+        seg.querySelectorAll("button").forEach(function(x, j){ x.setAttribute("aria-pressed", j === i ? "true" : "false"); });
+      }}, o[0]));
+    });
+    return h("div", null, seg, js, py);
+  }
+
   function problem(p, itemId){
     var KEY = "ha-lab-" + itemId + "-" + p.id;
     var attempts = 0;
@@ -162,7 +177,7 @@
         var load = h("button", {type:"button", class:"btn"}, HA.icon("code"), "לטעון לעורך");
         load.addEventListener("click", function(){ ed.set(p.solution.lines.map(function(l){ return l.c; }).join("\n")); store(KEY, ed.ta.value); ed.ta.focus(); });
         solBox.append(h("h4", {class:"sub-h"}, HA.icon("eye"), "הפתרון, שורה אחר שורה"), h("p", null, Desk.rich(p.solution.intro)),
-          HA.walk({title: p.fn + ".js", lines: p.solution.lines}),
+          langTabs(p),
           h("p", {class:"small muted", style:{marginTop:"10px"}}, Desk.rich(p.solution.complexity)), load);
       }
       solBox.hidden = !solBox.hidden;
