@@ -10,6 +10,10 @@
    Station bodies are lists of blocks (see README); item visuals live in
    items/<ID>/viz.js and register with HA.register(name, fn).
    A new item = a new folder; no engine code changes.
+   v3 (2026-12-05): optional item.frontier → a "// NEW" terminal block under the
+   case file (Tech Radar), and optional item.abbr → the first use of every Latin
+   abbreviation in the page becomes a keyboard-accessible explanation
+   (WCAG 3 draft, "Abbreviations explained").
    ========================================================================= */
 (function(){
   "use strict";
@@ -30,6 +34,9 @@
   ];
   function title(st){ return (D.stationTitles && D.stationTitles[st[0]]) || st[2]; }
 
+  /* WCAG 3 (draft, Sep 2026) "Abbreviations explained": each abbreviation becomes a glossary entry */
+  var ABBR = D.abbr || {};
+  Object.keys(ABBR).forEach(function(k){ (D.glossary = D.glossary || {})["abbr-" + k] = {term:k, en:ABBR[k].en, def:ABBR[k].he}; });
   Desk.terms.init(D.glossary || {});
   document.title = D.title + " · Hidden Algorithm";
 
@@ -122,11 +129,52 @@
           h("div", {class:"meta"}, h("span", {class:"lvl", "data-l":D.lvl}, h("i", null, h("b")), D.level), h("span", {class:"tag"}, D.family)),
           h("h1", null, D.title), h("p", {class:"sub"}, rich(D.subtitle)), lines),
         h("div", {class:"hero-scene"}, scene)),
-      file);
+      file, frontier());
     var ps = lines.querySelectorAll("p");
     if (HA.reduced) ps.forEach(function(p){ p.classList.add("on"); });
     else ps.forEach(function(p, i){ setTimeout(function(){ p.classList.add("on"); }, 300 + i * 700); });
     return sec;
+  }
+
+  /* ---------- "what's new here": Tech Radar frontier as a terminal block ---------- */
+  function frontier(){
+    var F = D.frontier; if (!F) return null;
+    var what = F.what instanceof Array ? F.what : [F.what];
+    return h("aside", {class:"newbox rv", "aria-labelledby":"newbox-h"},
+      h("div", {class:"nb-bar", dir:"ltr"}, h("span", {class:"nb-tag"}, "// NEW"), h("span", null, "$ cat whats-new.md"), h("span", {class:"cursor", "aria-hidden":"true"})),
+      h("div", {class:"nb-body"},
+        h("h2", {id:"newbox-h", class:"nb-h"}, h("span", {class:"tag-m", dir:"ltr"}, "WHAT'S NEW HERE"), rich(F.name)),
+        h("p", {class:"nb-src", dir:"ltr"}, F.source),
+        what.map(function(t){ return para(t, "nb-what"); }),
+        h("p", {class:"nb-q"}, h("span", {class:"tag-m", dir:"ltr"}, "QUESTION"), h("span", null, rich(F.question)))));
+  }
+
+  /* ---------- abbreviations: wrap the first use of each one in the page ---------- */
+  var abbrLeft = {}; Object.keys(ABBR).forEach(function(k){ abbrLeft[k] = true; });
+  function explainAbbr(scope){
+    var keys = Object.keys(ABBR).filter(function(k){ return abbrLeft[k]; }); if (!keys.length) return;
+    var re = new RegExp("(^|[^A-Za-z0-9])(" + keys.join("|") + ")(?![A-Za-z0-9])");
+    var left = abbrLeft;
+    var skip = "svg,code,pre,.codebox,.casebar,.tag-m,.tty,.term,.term-pop,.nb-bar,.nb-src,.io2,button,script,style,textarea,[dir=ltr],[hidden]";
+    var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, {acceptNode:function(n){
+      var p = n.parentElement; if (!p || p.closest(skip)) return NodeFilter.FILTER_REJECT;
+      return re.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+    }});
+    var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function(n){
+      var txt = n.nodeValue, frag = document.createDocumentFragment(), last = 0, m, rg = new RegExp(re.source, "g"), used = false;
+      while ((m = rg.exec(txt))){
+        var k = m[2], at = m.index + m[1].length;
+        if (!left[k]) continue;
+        left[k] = false; used = true;
+        frag.append(document.createTextNode(txt.slice(last, at)));
+        frag.append(h("span", {class:"term abbr-term", role:"button", tabindex:"0", lang:"en", "data-term":"abbr-" + k, "aria-expanded":"false", "aria-haspopup":"dialog"}, k));
+        last = at + k.length;
+      }
+      if (!used) return;
+      frag.append(document.createTextNode(txt.slice(last)));
+      n.parentNode.replaceChild(frag, n);
+    });
   }
 
   /* ---------- roadmap: an execution trace ---------- */
@@ -197,6 +245,15 @@
   var parts = [hero(), roadmap(), minute(), thread(B.where), generic(1), thread(B.intuition), generic(2), thread(B.formal), generic(3),
     thread(B.real), generic(4), thread(B.lab), lab(), thread(B.interview), interview(), thread(B.rebuild), rebuild(), thread(B.takes), takes(), docs()];
   parts.forEach(function(p){ if (p) root.append(p); });
+  explainAbbr(root);
+  /* content that appears later (chat answers, chapters, hints) may hold a first use too */
+  if (Object.keys(ABBR).length && "MutationObserver" in window){
+    var abbrMo = new MutationObserver(function(muts){
+      if (!Object.keys(abbrLeft).some(function(k){ return abbrLeft[k]; })){ abbrMo.disconnect(); return; }
+      muts.forEach(function(m){ Array.prototype.forEach.call(m.addedNodes, function(n){ if (n.nodeType === 1 && !(n.classList && n.classList.contains("abbr-term"))) explainAbbr(n); }); });
+    });
+    abbrMo.observe(root, {childList:true, subtree:true});
+  }
   HA.reveal(root);
 
   /* roadmap + progress */

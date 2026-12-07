@@ -958,3 +958,24 @@ svg.mini{width:100%;max-width:300px;height:auto;margin-top:6px}
 [data-theme="light"] .tty,[data-theme="light"] .proto-ed{background:#10131b;border-color:#10131b}
 .groups .ll{font-size:17px}.groups .lo{font-size:16px}
 @media (max-width:560px){.groups .ll{font-size:22px}}
+
+/* ---------- v3 (2026-12-05) ---------- */
+/* "// NEW": the Tech Radar frontier as a terminal block (always dark, like the other instruments) */
+.newbox{margin-top:16px;background:#0b0e14;color:#e6ebf3;border:1px solid #2a3444;border-radius:16px;overflow:hidden}
+.newbox .nb-bar{display:flex;gap:12px;align-items:center;padding:8px 14px;background:#141a24;border-bottom:1px solid #2a3444;font:600 .78rem var(--font-mono);color:#9aa6b8}
+.newbox .nb-tag{color:#0b0e14;background:#ffb627;border-radius:5px;padding:2px 7px;font-weight:700}
+.newbox .cursor{background:#ffb627}
+.newbox .nb-body{padding:12px 16px 14px;display:grid;gap:6px}
+.newbox .nb-h{font-size:1.02rem;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#e6ebf3}
+.newbox .nb-h .tag-m{color:#38e1ff;border-color:#38e1ff}
+.newbox .nb-src{margin:0;font:500 .78rem var(--font-mono);color:#9aa6b8;text-align:left}
+.newbox .nb-what{margin:0;font-size:.92rem;color:#c9d2e0}
+.newbox .nb-q{margin:4px 0 0;display:flex;gap:10px;align-items:flex-start;font-size:.92rem;color:#e6ebf3}
+.newbox .nb-q .tag-m{color:#ffb627;border-color:#ffb627;flex:none}
+.newbox .term{color:#e6ebf3}
+.newbox .term:hover,.newbox .term[aria-expanded="true"]{color:#ffb627}
+/* WCAG 3 draft "Abbreviations explained": the first use of an abbreviation is an explanation button */
+.abbr-term{font-family:var(--font-mono);font-size:.92em}
+/* WCAG 3 draft "Focus indicator contrast sufficient": inside an always-dark instrument the light theme's
+   blue focus ring falls under 3:1, so every instrument re-declares --focus (inherited by its descendants) */
+.icard .cover,.bigquote,.codebox,.lab-code,.editor,.fam > div,.io2,.cx-tile2,.tty,.proto-ed,.newbox{--focus:#ffb627}

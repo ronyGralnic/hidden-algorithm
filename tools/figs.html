@@ -21,11 +21,15 @@
   var q = new URLSearchParams(location.search), ITEM = q.get("item"), LANG = q.get("lang") || "he";
   document.documentElement.setAttribute("dir", LANG === "he" ? "rtl" : "ltr");
   function load(src){ return new Promise(function(res, rej){ var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.body.append(s); }); }
+  /* v3: the item's own stylesheet (if any) styles its figures too */
+  (function(){ var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "../items/" + ITEM + "/viz.css"; l.onerror = function(){ l.remove(); }; document.head.append(l); })();
   load("../items/" + ITEM + "/data.js").then(function(){ return load("../assets/viz.js"); })
     .then(function(){ return load("../items/" + ITEM + "/viz.js"); })
     .then(function(){
       var out = document.getElementById("out"), list = [];
       Object.keys(HA.figs).forEach(function(name){
+        var only = (window.DESK_ITEM.doc && window.DESK_ITEM.doc.figs) || null;
+        if (only && only.indexOf(name) < 0 && name !== "tiers") return;
         if (name === "tiers"){ list.push(["tiers1", HA.figs.tiers(LANG, 1)]); list.push(["tiers3", HA.figs.tiers(LANG, 3)]); }
         else list.push([name, HA.figs[name](LANG)]);
       });

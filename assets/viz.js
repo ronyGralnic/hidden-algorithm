@@ -223,7 +223,7 @@
     },
     /* interactive timeline: nodes on a rail, one detail card, auto-tour until touched */
     timeline2: function(s){
-      var KIND = {pressure:"לחץ לרסן", brake:"בלם", evidence:"ראיה"};
+      var KIND = Object.assign({pressure:"לחץ לרסן", brake:"בלם", evidence:"ראיה"}, s.kinds || {}); /* v3: labels per item */
       var rail = h("ol", {class:"tl2-rail"}), card = h("div", {class:"tl2-card", "aria-live":"polite"}), cur = 0, touched = false;
       s.items.forEach(function(e, i){
         rail.append(h("li", {class:"k-" + (e.kind || "evidence")}, h("button", {type:"button", "aria-label":e.y + ": " + String(e.t).replace(/\*\*/g, ""), onclick:function(){ touched = true; pick(i); }},

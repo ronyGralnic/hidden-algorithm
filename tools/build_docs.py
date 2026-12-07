@@ -13,7 +13,13 @@ Structure: cover · document control + contents (real page numbers, two-pass) ·
 2 lesson plan · 3 concepts (figures 1–8, trace table, complexity table, DP table, annotated
 pseudocode) · 4 student worksheet · 5 answer key · 6 misconceptions · 7 rubric · 8 glossary · source.
 Tables (trace, DP) are computed from item.json data, never typed by hand.
+v3 (2026-12-05): generic for any item. doc.figs / doc.coverFig pick the figures; tables named in a
+section come from tools/items/<ID>.py → docs_tables(item, lang) when the item provides them (the v2
+scan/complexity/dp tables stay as the built-in fallback); walk blocks with "docKey" feed the code
+tables; when the item has a guided story (real → chapters), section 4 "Guided story" is generated
+from it (days, missions, what we learned) with doc.storyFig. Accent colour #a35a00 in PDF and DOCX.
 """
+import importlib.util
 import json, re, sys, shutil, subprocess, pathlib, datetime
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import serve
@@ -28,7 +34,26 @@ from docx.oxml.ns import qn
 ROOT = serve.ROOT
 CHROME = "/usr/bin/google-chrome"
 HEB = re.compile(r"[֐-׿]")
-FIGS = ["guess", "revcurve", "sweep", "growth", "tiers1", "tiers3", "noisy", "duel"]
+FIGS = ["guess", "revcurve", "sweep", "growth", "tiers1", "tiers3", "noisy", "duel"]  # v2 default (item 2026-11-14-49)
+
+def item_module(item_id):
+    path = pathlib.Path(__file__).resolve().parent / "items" / f"{item_id}.py"
+    if not path.exists(): return None
+    spec = importlib.util.spec_from_file_location("doc_item_" + item_id.replace("-", "_"), path)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    return mod
+
+def chapters_of(item):
+    for b in item.get("real", {}).get("blocks", []):
+        if b["type"] == "chapters": return b["items"]
+    return []
+
+def sections_labels(c, item):
+    """section titles; a guided story (if the item has one) becomes section 4"""
+    S = list(c["labels"]["sec"])
+    story = "סיפור מודרך" if c.get("lang") == "he" else "Guided story"
+    if chapters_of(item) and story not in S: S.insert(3, story)
+    return S
 
 HE_LABELS = {
     "contents": "תוכן עניינים", "control": "בקרת מסמך", "objectives": "מטרות למידה", "prereq": "ידע מוקדם", "materials": "חומרים",
@@ -45,22 +70,39 @@ HE_LABELS = {
     "mis": "הטעות", "fix": "איך מתקנים", "term": "מונח", "def": "הגדרה",
     "exit": "שאלת יציאה", "teacherOnly": "למורה בלבד", "fictional": "כל נתוני הדוגמה בדויים ושלנו, להמחשה בלבד.",
     "sourceText": "מבוסס על דיווח ב-The Economist, 14 בנובמבר 2026 (מדור Business). התקציר במילים שלנו; הדוגמאות, הקוד והחישובים שלנו.",
-    "page": "עמוד", "site": "Hidden Algorithm"
+    "page": "עמוד", "site": "Hidden Algorithm",
+    "storyIntro": "הסיפור המודרך מתוך האתר: בכל יום בעיה אחת, משימה, ומה למדנו. החברה והדמויות בדויות.", "mission": "משימה", "learned": "מה למדנו"
 }
 
 # ------------------------------------------------------------------ content
 def walks(item):
-    out = [b["code"]["lines"] for b in item["formal"]["blocks"] if b["type"] == "walk"]
-    return {"sweep": [(l["c"], l.get("e", "")) for l in out[0]], "dp": [(l["c"], l.get("e", "")) for l in out[1]]}
+    ws = [b for b in item["formal"]["blocks"] if b["type"] == "walk"]
+    keys = [b.get("docKey") for b in ws]
+    if not all(keys): keys = ["sweep", "dp"][:len(ws)]  # v2 naming
+    return {k: [(l["c"], l.get("e", "")) for l in b["code"]["lines"]] for k, b in zip(keys, ws)}
 
 def content(item, lang):
     if lang == "he":
-        c = dict(item["doc"]); c["labels"] = HE_LABELS; c["code"] = walks(item)
+        c = dict(item["doc"]); c["labels"] = dict(HE_LABELS); c["code"] = walks(item); c["lang"] = "he"
+        if c.get("sourceText"): c["labels"]["sourceText"] = c["sourceText"]
         c["glossary"] = [{"t": item["glossary"][g]["term"] + " · " + item["glossary"][g]["en"], "d": item["glossary"][g]["def"]} for g in c["glossaryIds"]]
     else:
         c = json.loads((ROOT / "items" / item["id"] / "doc-en.json").read_text(encoding="utf-8"))
-        c["code"] = {k: [tuple(x) for x in v] for k, v in c["code"].items()}
+        c["code"] = {k: [tuple(x) for x in v] for k, v in c["code"].items()}; c["lang"] = "en"
     return c
+
+def story_items(c, item, lang):
+    """the guided story for the lesson sheet: Hebrew from item.real, English from doc-en.json chapters"""
+    if lang == "en" and c.get("chapters"): return [{"day": x["day"], "title": x["title"], "story": [x["story"]], "mission": x["mission"], "steps": [], "learned": x["learned"]} for x in c["chapters"]]
+    out = []
+    for x in chapters_of(item):
+        m = x.get("mission") or {}
+        out.append({"day": x["day"], "title": x["title"], "story": x.get("story", []), "mission": m.get("title", ""), "steps": [st["t"] for st in m.get("steps", [])], "learned": plain(x.get("learned", "")).replace("מה למדנו:", "").strip()})
+    return out
+
+def item_tables(item, lang, meta):
+    mod = item_module(item["id"])
+    return mod.docs_tables(item, lang) if mod and hasattr(mod, "docs_tables") else {}
 
 def plain(s): return re.sub(r"\[\[[a-z0-9\-]+\|([^\]]+)\]\]", r"\1", s).replace("**", "")
 
@@ -84,7 +126,7 @@ def dp_table(w, k=3):
     return a, best
 
 # ------------------------------------------------------------------ figures
-def render_figs(base, item_id, lang, work):
+def render_figs(base, item_id, lang, work, names=None):
     out = {}
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
@@ -93,7 +135,7 @@ def render_figs(base, item_id, lang, work):
         pg.wait_for_function("window.FIGS_READY || window.FIGS_ERROR", timeout=20000)
         err = pg.evaluate("window.FIGS_ERROR || ''")
         if err: sys.exit("figures failed: " + err)
-        for f in FIGS:
+        for f in (names or FIGS):
             path = work / f"fig-{f}-{lang}.png"
             pg.locator(f"#fig-{f}").screenshot(path=str(path)); out[f] = path
         b.close()
@@ -105,7 +147,7 @@ def md(s): return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(plain_keep_bold(s))
 def plain_keep_bold(s): return re.sub(r"\[\[[a-z0-9\-]+\|([^\]]+)\]\]", r"\1", s)
 
 def build_html(c, lang, meta, figs, base, pages=None):
-    L = c["labels"]; rtl = lang == "he"; S = L["sec"]; fign = [0]; tabn = [0]
+    L = c["labels"]; rtl = lang == "he"; S = meta["sec"]; fign = [0]; tabn = [0]; T = meta["tables"]
     def fig(name, cap):
         fign[0] += 1
         return f'<figure><img src="{figs[name].name}"><figcaption><b>{L["fig"]} {fign[0]}.</b> {esc(cap)}</figcaption></figure>'
@@ -125,10 +167,10 @@ def build_html(c, lang, meta, figs, base, pages=None):
     cover = f'''<section class="cover">
 <div class="band"><span dir="ltr">HIDDEN ALGORITHM · ALGO/{meta["id"]}</span><span>{esc(c["kind"])}</span></div>
 <h1>{esc(c["title"])}</h1><p class="sub">{esc(c["subtitle"])}</p>
-<img class="cimg" src="{figs["tiers3"].name}">
+<img class="cimg" src="{figs[meta["cover"]].name}">
 <div class="metagrid">{"".join(f"<div><b>{esc(k)}</b><span>{esc(v)}</span></div>" for k, v in meta_rows)}</div>
 <p class="note">{esc(L["fictional"])}</p></section>'''
-    ctrl = tbl([L["version"], L["date"], L["status"], L["source"]], [[c["version"], meta["date_" + lang], L["statusV"], "The Economist, 2026-11-14"]])
+    ctrl = tbl([L["version"], L["date"], L["status"], L["source"]], [[c["version"], meta["date_" + lang], L["statusV"], c.get("date") or meta["src"]]])
     body = [cover, f'<section class="pb"><h3>{esc(L["control"])}</h3>{ctrl}<h3>{esc(L["contents"])}</h3><ol class="toc">{toc}</ol></section>']
     # 1 background
     s1 = h2(1, S[0], "S1") + f'<h3>{esc(L["story"])}</h3>' + "".join(f"<p>{md(p)}</p>" for p in c["story"])
@@ -140,32 +182,44 @@ def build_html(c, lang, meta, figs, base, pages=None):
     body.append(f"<section>{s2}</section>")
     # 3 concepts
     s3 = h2(3, S[2], "S3")
-    a, best = dp_table(meta["w"])
+    a, best = dp_table(meta["w"]) if meta.get("w") else ([], [])
     for si, sec in enumerate(c["sections"]):
         s3 += f'<h3>3.{si+1} {esc(sec["h"])}</h3>' + "".join(f"<p>{md(p)}</p>" for p in sec["p"])
         if sec.get("code"): s3 += f'<p class="tcap"><b>{esc(L["code"])}</b></p>' + code(sec["code"])
-        if sec.get("table") == "scan": s3 += tbl(L["scanCols"], scan_rows(meta["w"]), "num", L["scanCap"])
-        if sec.get("table") == "complexity": s3 += tbl(L["cxCols"], L["cxRows"], "", L["cxCap"])
-        if sec.get("table") == "dp":
+        if sec.get("table") in T:
+            t = T[sec["table"]]; s3 += tbl(t["head"], t["rows"], t.get("cls", ""), t["cap"])
+        elif sec.get("table") == "scan": s3 += tbl(L["scanCols"], scan_rows(meta["w"]), "num", L["scanCap"])
+        elif sec.get("table") == "complexity": s3 += tbl(L["cxCols"], L["cxRows"], "", L["cxCap"])
+        elif sec.get("table") == "dp":
             bj, bi = max(((j, i) for j in range(3) for i in range(len(a))), key=lambda t: best[t[0]][t[1]])
             rows = [[f"j={j+1}"] + [("**%d**" % v if (j, i) == (bj, bi) else v) for i, v in enumerate(best[j])] for j in range(3)]
             s3 += tbl([L["dpRow"]] + [f"${v}" for v in a], rows, "dp", L["dpCap"])
         if sec.get("fig"): s3 += fig(sec["fig"], sec["cap"])
         if sec.get("fig2"): s3 += fig(sec["fig2"], sec["cap2"])
     body.append(f"<section>{s3}</section>")
-    # 4 worksheet
-    s4 = h2(4, S[3], "S4") + f'<div class="namebox"><span>{esc(L["name"])}: ______________________</span><span>{esc(L["class"])}: __________</span></div><p class="note">{esc(L["worksheet"])}</p>'
+    off = 0
+    if meta["story"]:  # 4 guided story
+        off = 1; st = h2(4, S[3], "S4") + f'<p class="note">{esc(L.get("storyIntro", ""))}</p>'
+        for x in meta["story"]:
+            st += f'<div class="day"><h3><span class="dd">{esc(x["day"])}</span> {esc(x["title"])}</h3>' + "".join(f"<p>{md(p)}</p>" for p in x["story"])
+            st += f'<p class="mis"><b>{esc(L.get("mission", "משימה"))}:</b> {md(x["mission"])}</p>'
+            if x["steps"]: st += "<ol>" + "".join(f"<li>{md(t)}</li>" for t in x["steps"]) + "</ol>"
+            st += f'<p class="lrn"><b>{esc(L.get("learned", "מה למדנו"))}:</b> {md(x["learned"])}</p></div>'
+        if c.get("storyFig") and c["storyFig"] in figs: st += fig(c["storyFig"], c["storyCap"])
+        body.append(f'<section class="pb">{st}</section>')
+    # worksheet
+    s4 = h2(4 + off, S[3 + off], "S%d" % (4 + off)) + f'<div class="namebox"><span>{esc(L["name"])}: ______________________</span><span>{esc(L["class"])}: __________</span></div><p class="note">{esc(L["worksheet"])}</p>'
     for e in c["exercises"]:
         lines = 3 if e["lvl"] in ("קל", "Easy") else 5
         s4 += f'<div class="ex"><p><span class="badge">{e["n"]}</span><span class="lvl">{esc(e["lvl"])}</span> {md(e["q"])}</p>' + '<div class="line"></div>' * lines + "</div>"
     s4 += f'<div class="exit"><b>{esc(L["exit"])}</b><p>{esc(c["exit"])}</p><div class="line"></div><div class="line"></div></div>'
     body.append(f'<section class="pb">{s4}</section>')
     # 5 answers
-    s5 = h2(5, S[4], "S5") + f'<p class="teacher">{esc(L["teacherOnly"])}</p>' + "".join(f'<div class="ans"><span class="badge">{a_["n"]}</span><p>{md(a_["a"])}</p></div>' for a_ in c["answers"])
+    s5 = h2(5 + off, S[4 + off], "S%d" % (5 + off)) + f'<p class="teacher">{esc(L["teacherOnly"])}</p>' + "".join(f'<div class="ans"><span class="badge">{a_["n"]}</span><p>{md(a_["a"])}</p></div>' for a_ in c["answers"])
     body.append(f'<section class="pb">{s5}</section>')
-    s6 = h2(6, S[5], "S6") + tbl([L["mis"], L["fix"]], [[m["m"], m["fix"]] for m in c["misconceptions"]])
-    s7 = h2(7, S[6], "S7") + tbl(c["rubric"]["cols"], c["rubric"]["rows"], "rubric")
-    s8 = h2(8, S[7], "S8") + tbl([L["term"], L["def"]], [[g["t"], g["d"]] for g in c["glossary"]], "gl")
+    s6 = h2(6 + off, S[5 + off], "S%d" % (6 + off)) + tbl([L["mis"], L["fix"]], [[m["m"], m["fix"]] for m in c["misconceptions"]])
+    s7 = h2(7 + off, S[6 + off], "S%d" % (7 + off)) + tbl(c["rubric"]["cols"], c["rubric"]["rows"], "rubric")
+    s8 = h2(8 + off, S[7 + off], "S%d" % (8 + off)) + tbl([L["term"], L["def"]], [[g["t"], g["d"]] for g in c["glossary"]], "gl")
     body.append(f'<section>{s6}{s7}</section><section class="pb">{s8}<p class="src">{esc(L["sourceText"])}</p></section>')
     d = "rtl" if rtl else "ltr"
     return f"""<!doctype html><html lang="{lang}" dir="{d}"><head><meta charset="utf-8">
@@ -215,7 +269,10 @@ ul, ol {{ padding-inline-start:5mm; margin:0 0 3mm; }} li {{ margin-bottom:1mm; 
 .badge {{ display:inline-block; min-width:5.5mm; text-align:center; background:#a35a00; color:#fff; border-radius:1.2mm; font:600 8.5pt "IBM Plex Mono", monospace; padding:.4mm 1mm; margin-inline-end:2mm; }}
 .lvl {{ font-size:7.8pt; color:#a35a00; border:.25mm solid #a35a00; border-radius:1mm; padding:0 1.2mm; margin-inline-end:1.5mm; }}
 .line {{ border-bottom:.25mm solid #c2c7d6; height:7.5mm; }}
-.exit {{ border:.4mm solid #a35a00; border-radius:2mm; padding:3mm 4mm; background:#f5f2ff; break-inside:avoid; }}
+.exit {{ border:.4mm solid #a35a00; border-radius:2mm; padding:3mm 4mm; background:#fbf3e6; break-inside:avoid; }}
+.day {{ border-inline-start:1mm solid #a35a00; padding:0 4mm 1mm; margin:0 0 5mm; break-inside:avoid; }}
+.day h3 {{ margin-top:2mm; }} .day .dd {{ color:#a35a00; font:600 10pt "IBM Plex Mono", Heebo, monospace; }}
+.day .mis {{ background:#f6f6fa; border-radius:1.5mm; padding:1.5mm 3mm; }} .day .lrn {{ color:#3d4256; }}
 .teacher {{ background:#fff4c4; border-radius:1.5mm; padding:1.5mm 3mm; display:inline-block; font-weight:600; font-size:8.6pt; }}
 .ans {{ display:flex; gap:2mm; align-items:flex-start; margin-bottom:2.5mm; break-inside:avoid; }} .ans p {{ margin:0; }}
 .src {{ margin-top:6mm; border-top:.3mm solid #dcdfe8; padding-top:2mm; color:#545b70; font-size:8.5pt; }}
@@ -230,7 +287,7 @@ def find_pages(pdf):
     return out
 
 # ------------------------------------------------------------------ DOCX
-ACC = RGBColor(0x5A, 0x3F, 0xD6); GREY = RGBColor(0x54, 0x5B, 0x70); INK = RGBColor(0x14, 0x16, 0x22)
+ACC = RGBColor(0xA3, 0x5A, 0x00); GREY = RGBColor(0x54, 0x5B, 0x70); INK = RGBColor(0x14, 0x16, 0x22)
 
 def set_rtl_par(p, rtl):
     if rtl:
@@ -313,7 +370,7 @@ def field(p, instr):
 def page_break(doc): doc.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
 
 def build_docx(c, lang, meta, figs, out):
-    L = c["labels"]; S = L["sec"]; rtl = lang == "he"; fign = [0]; tabn = [0]
+    L = c["labels"]; S = meta["sec"]; rtl = lang == "he"; fign = [0]; tabn = [0]; T = meta["tables"]
     doc = Document(); sec = doc.sections[0]
     sec.page_width, sec.page_height = Cm(21), Cm(29.7)
     sec.left_margin = sec.right_margin = Cm(2); sec.top_margin = sec.bottom_margin = Cm(1.8)
@@ -334,12 +391,12 @@ def build_docx(c, lang, meta, figs, out):
     p = para(doc, "", rtl, after=14); run(p, f"ALGO/{meta['id']}  ·  v{c['version']}  ·  {meta['date_' + lang]}", False, size=9, color=GREY)
     para(doc, c["title"], rtl, size=28, bold=True, after=6)
     para(doc, c["subtitle"], rtl, size=13, color=GREY, after=12)
-    p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER; p.add_run().add_picture(str(figs["tiers3"]), width=Cm(16.5))
+    p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.CENTER; p.add_run().add_picture(str(figs[meta["cover"]]), width=Cm(16.5))
     table(doc, [L["audience"], L["duration"], L["level"]], [[c["audience"], c["duration"], c["level"]]], rtl, [8, 5, 4])
     para(doc, L["fictional"], rtl, size=8.5, color=GREY)
     page_break(doc)
     heading(doc, L["control"], rtl, 2)
-    table(doc, [L["version"], L["date"], L["status"], L["source"]], [[c["version"], meta["date_" + lang], L["statusV"], "The Economist, 2026-11-14"]], rtl)
+    table(doc, [L["version"], L["date"], L["status"], L["source"]], [[c["version"], meta["date_" + lang], L["statusV"], c.get("date") or meta["src"]]], rtl)
     heading(doc, L["contents"], rtl, 2)
     for i, s in enumerate(S): p = para(doc, "", rtl, after=2); run(p, f"{i+1}   ", rtl, bold=True, color=ACC); run(p, s, rtl)
     page_break(doc)
@@ -357,23 +414,36 @@ def build_docx(c, lang, meta, figs, out):
     table(doc, [L["time"], L["phase"], L["teacher"], L["student"]], [[r["t"], r["phase"], r["teacher"], r["student"]] for r in c["plan"]], rtl, [1.6, 2.4, 7.4, 5.6])
     # 3
     page_break(doc); heading(doc, S[2], rtl, 1, "3")
-    a, best = dp_table(meta["w"])
+    a, best = dp_table(meta["w"]) if meta.get("w") else ([], [])
     for si, s in enumerate(c["sections"]):
         heading(doc, f"3.{si+1}  {s['h']}", rtl, 2)
         for x in s["p"]: para(doc, x, rtl)
         if s.get("code"):
             p = para(doc, "", rtl, after=2); run(p, L["code"], rtl, bold=True, size=9)
             table(doc, ["#", "Code", L["note"]], [[i + 1, l, plain(e)] for i, (l, e) in enumerate(c["code"][s["code"]])], rtl, [0.8, 7.4, 8.8], size=8, mono_cols=(1,))
-        if s.get("table") == "scan": tcap(L["scanCap"]); table(doc, L["scanCols"], scan_rows(meta["w"]), rtl, [1.6, 3.6, 3, 3.8, 5])
-        if s.get("table") == "complexity": tcap(L["cxCap"]); table(doc, L["cxCols"], L["cxRows"], rtl, [5.6, 3.2, 3.2, 5])
-        if s.get("table") == "dp":
+        if s.get("table") in T:
+            t = T[s["table"]]; tcap(t["cap"]); table(doc, t["head"], t["rows"], rtl, t.get("widths"))
+        elif s.get("table") == "scan": tcap(L["scanCap"]); table(doc, L["scanCols"], scan_rows(meta["w"]), rtl, [1.6, 3.6, 3, 3.8, 5])
+        elif s.get("table") == "complexity": tcap(L["cxCap"]); table(doc, L["cxCols"], L["cxRows"], rtl, [5.6, 3.2, 3.2, 5])
+        elif s.get("table") == "dp":
             bj, bi = max(((j, i) for j in range(3) for i in range(len(a))), key=lambda t: best[t[0]][t[1]])
             tcap(L["dpCap"])
             table(doc, [L["dpRow"]] + [f"${v}" for v in a], [[f"j={j+1}"] + [("**%d" % v if (j, i) == (bj, bi) else v) for i, v in enumerate(best[j])] for j in range(3)], rtl, [1.1] + [1.325] * len(a), size=7)
         if s.get("fig"): fig(s["fig"], s["cap"])
         if s.get("fig2"): fig(s["fig2"], s["cap2"])
-    # 4 worksheet
-    page_break(doc); heading(doc, S[3], rtl, 1, "4")
+    off = 0
+    if meta["story"]:  # 4 guided story
+        off = 1; page_break(doc); heading(doc, S[3], rtl, 1, "4")
+        para(doc, L.get("storyIntro", ""), rtl, size=9, color=GREY, after=8)
+        for x in meta["story"]:
+            heading(doc, f"{x['day']} · {x['title']}", rtl, 2)
+            for t in x["story"]: para(doc, t, rtl)
+            p = para(doc, "", rtl, after=2); run(p, L.get("mission", "משימה") + ": ", rtl, bold=True, color=ACC); rich(p, x["mission"], rtl)
+            for k, t in enumerate(x["steps"]): p = para(doc, "", rtl, after=2); run(p, f"{k+1}. ", rtl, bold=True); rich(p, t, rtl)
+            p = para(doc, "", rtl, after=8); run(p, L.get("learned", "מה למדנו") + ": ", rtl, bold=True, color=ACC); rich(p, x["learned"], rtl)
+        if c.get("storyFig") and c["storyFig"] in figs: fig(c["storyFig"], c["storyCap"])
+    # worksheet
+    page_break(doc); heading(doc, S[3 + off], rtl, 1, str(4 + off))
     para(doc, f"{L['name']}: ______________________      {L['class']}: __________", rtl, size=10, after=6)
     para(doc, L["worksheet"], rtl, size=9, color=GREY, after=8)
     for e in c["exercises"]:
@@ -382,12 +452,12 @@ def build_docx(c, lang, meta, figs, out):
     p = para(doc, "", rtl, after=2); run(p, L["exit"] + ": ", rtl, bold=True, color=ACC); run(p, c["exit"], rtl)
     for _ in range(2): para(doc, "_" * 86, False, size=9, color=RGBColor(0xC2, 0xC7, 0xD6), after=4)
     # 5 answers
-    page_break(doc); heading(doc, S[4], rtl, 1, "5")
+    page_break(doc); heading(doc, S[4 + off], rtl, 1, str(5 + off))
     para(doc, L["teacherOnly"], rtl, size=9, bold=True, color=RGBColor(0x9A, 0x58, 0x00))
     for a_ in c["answers"]: p = para(doc, "", rtl, after=4); run(p, f"{a_['n']}. ", rtl, bold=True, color=ACC); rich(p, a_["a"], rtl)
-    heading(doc, S[5], rtl, 1, "6"); table(doc, [L["mis"], L["fix"]], [[m["m"], m["fix"]] for m in c["misconceptions"]], rtl, [7, 10])
-    heading(doc, S[6], rtl, 1, "7"); table(doc, c["rubric"]["cols"], c["rubric"]["rows"], rtl, [3, 3.6, 3.6, 3.4, 3.4], first_bold=True)
-    heading(doc, S[7], rtl, 1, "8"); table(doc, [L["term"], L["def"]], [[g["t"], g["d"]] for g in c["glossary"]], rtl, [5, 12], first_bold=True)
+    heading(doc, S[5 + off], rtl, 1, str(6 + off)); table(doc, [L["mis"], L["fix"]], [[m["m"], m["fix"]] for m in c["misconceptions"]], rtl, [7, 10])
+    heading(doc, S[6 + off], rtl, 1, str(7 + off)); table(doc, c["rubric"]["cols"], c["rubric"]["rows"], rtl, [3, 3.6, 3.6, 3.4, 3.4], first_bold=True)
+    heading(doc, S[7 + off], rtl, 1, str(8 + off)); table(doc, [L["term"], L["def"]], [[g["t"], g["d"]] for g in c["glossary"]], rtl, [5, 12], first_bold=True)
     para(doc, L["sourceText"], rtl, size=8.5, color=GREY)
     doc.save(out)
 
@@ -401,12 +471,15 @@ def main():
     work = folder / ".docbuild"; work.mkdir(exist_ok=True)
     d = datetime.date.fromisoformat(item["date"])
     he_months = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
-    meta = {"id": item_id, "w": item["data"]["w"], "date_he": f"{d.day} ב{he_months[d.month-1]} {d.year}", "date_en": d.strftime("%-d %B %Y")}
+    meta = {"id": item_id, "w": item["data"].get("w"), "date_he": f"{d.day} ב{he_months[d.month-1]} {d.year}", "date_en": d.strftime("%-d %B %Y"),
+            "cover": item["doc"].get("coverFig", "tiers3"), "src": f"The Economist, {item['date']}"}
+    fig_names = item["doc"].get("figs") or FIGS
     srv, base = serve.start()
     try:
         for lang in ("he", "en"):
             c = content(item, lang)
-            figs = render_figs(base, item_id, lang, work)
+            meta["sec"] = sections_labels(c, item); meta["story"] = story_items(c, item, lang); meta["tables"] = item_tables(item, lang, meta)
+            figs = render_figs(base, item_id, lang, work, fig_names)
             name = f"hidden-algorithm-{item_id}-{lang}"
             pages = None
             with sync_playwright() as p:

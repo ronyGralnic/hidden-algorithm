@@ -1,0 +1,563 @@
+{
+ "kind": "Lesson sheet · teacher and student",
+ "title": "Checking without understanding",
+ "subtitle": "A proof checker and topological sort, through the 17-million-line Lean proof of the Riemann hypothesis",
+ "version": "1.0",
+ "audience": "Computer science students (high school and first year) and interview preparation",
+ "duration": "90 minutes (two 45-minute lessons)",
+ "level": "Intermediate",
+ "prereq": [
+  "Loops and arrays",
+  "Lists and dictionaries (or a Set)",
+  "Intuitive ‘if … then …’ logic"
+ ],
+ "materials": [
+  "A computer with a browser (the lab on the site)",
+  "This worksheet",
+  "A whiteboard"
+ ],
+ "objectives": [
+  "Explain what a formal proof is: hypotheses, lines, an inference rule and a goal.",
+  "Implement a linear-time proof checker and explain why it only looks backwards.",
+  "Prove by induction that if the checker accepts, the goal holds whenever the hypotheses hold.",
+  "Tell the cost of checking from the cost of searching, and demonstrate the gap.",
+  "Run Kahn's algorithm, detect a cycle of dependencies, and explain what a checker does not guarantee (specification, understanding)."
+ ],
+ "story": [
+  "On November 20th 2026 Levent Alpöge, a mathematician at Anthropic, announced that he had proved the Riemann hypothesis together with the AI model Claude. The hypothesis, posed in 1859 about the distribution of prime numbers, was one of the most famous open problems in mathematics.",
+  "The proof is about 17 million lines of code in the Lean language: too long for any person to read. The next day two independent groups ran it through Lean's checker and declared full confidence that it is correct. Mathematicians still do not know which ideas it contains.",
+  "This lesson builds the checker itself, and shows why it can be trusted."
+ ],
+ "plan": [
+  {
+   "t": "0–10",
+   "phase": "Opening",
+   "teacher": "The story in brief. Ask: can we trust a proof no person has read?",
+   "student": "Vote and justify in one sentence."
+  },
+  {
+   "t": "10–25",
+   "phase": "Explore",
+   "teacher": "The rain proof (figure 1). In pairs: find the broken line. On the site: “you are the checker”.",
+   "student": "Exercises 1–3."
+  },
+  {
+   "t": "25–40",
+   "phase": "Insight",
+   "teacher": "The two clues: local checks, and citing only backwards. Pseudocode and trace table (table 1).",
+   "student": "Mark where each clue lives in the code."
+  },
+  {
+   "t": "40–45",
+   "phase": "Proof",
+   "teacher": "Induction frame by frame (figure 2). Why a forward citation breaks it.",
+   "student": "Exercise 5."
+  },
+  {
+   "t": "45–65",
+   "phase": "Lab",
+   "teacher": "First lab exercise. The large test: why the hypotheses need a Set.",
+   "student": "Write, run, fix."
+  },
+  {
+   "t": "65–80",
+   "phase": "Generalise",
+   "teacher": "Prerequisites → files → Kahn (table 3, figures 4–5). Checking vs finding (figure 3).",
+   "student": "Exercises 7–8."
+  },
+  {
+   "t": "80–90",
+   "phase": "Discussion",
+   "teacher": "Amit's week: sorry, a cycle, a checker bug, the specification, conditional results.",
+   "student": "Exit question."
+  }
+ ],
+ "sections": [
+  {
+   "h": "What a formal proof is",
+   "fig": "proof",
+   "cap": "Noa's (fictional) proof: 11 lines, each arrow a citation of an earlier line. Line 10 is broken.",
+   "p": [
+    "A formal proof is a list of lines. Each line is a formula with a reason: either **given** (it appears in the list of hypotheses) or it follows from earlier lines by an **inference rule**.",
+    "This lesson uses one rule, **modus ponens** (MP): if P is already written, and P→Q (“if P then Q”) is written too, you may write Q.",
+    "The example is about driving: R = it rains, W = the road is wet, S = the road is slippery, N = night, V = low visibility, K = slow down. The goal is K."
+   ]
+  },
+  {
+   "h": "The checker",
+   "code": "check",
+   "table": "trace",
+   "p": [
+    "The checker walks the lines top to bottom. On each line it checks only two things: that the citations point **backwards**, and that the rule matches **the cited lines**. It does not know what rain is.",
+    "The trace table shows the checker stopping at line 10: it cites lines 8 and 9. Line 9 is S→(V→K), so MP needs line 8 to be S. It is V."
+   ]
+  },
+  {
+   "h": "Why the checker cannot be fooled",
+   "fig": "induction",
+   "cap": "The induction, frame by frame: each line rests on lines already proved. Last frame: a forward citation breaks the chain.",
+   "p": [
+    "**Claim:** if the checker returns -1, the goal is true whenever the hypotheses are true.",
+    "**Proof by induction on i:** we show lines 1…i are all true. A “given” line is true because the hypotheses are. An MP line cites two lines **above** it, which are true by the induction hypothesis, and MP preserves truth. Finally the last line is the goal, so the goal is true.",
+    "**Why only backwards:** if a line could cite a line below it, the induction hypothesis would not cover that line. Anything could then be “proved” in a circle."
+   ]
+  },
+  {
+   "h": "Checking vs finding",
+   "table": "complexity",
+   "fig": "sudoku",
+   "cap": "A fictional 9×9 sudoku: a simple search (row by row, digits 1–9) tries 80,474 digits. Checking a solution reads 243 cells.",
+   "p": [
+    "The checker visits every line once and compares it with at most two lines. With a hash set for the hypotheses, the time is linear in the size of the proof: O(N).",
+    "Finding a proof is a different story. In blind search the number of possibilities grows exponentially. The sudoku shows the gap in numbers: 243 reads to check against 80,474 tries to solve.",
+    "That is why we can trust a check of something we could never have found ourselves."
+   ]
+  },
+  {
+   "h": "Many files: topological sort",
+   "code": "kahn",
+   "table": "kahn",
+   "fig": "files",
+   "cap": "Seven fictional files. An arrow from a to b: a cites b. Numbers: Kahn's checking order.",
+   "fig2": "cycle",
+   "cap2": "The same files plus a citation from Zeros to Strip. A cycle appears: Kahn checks 4 files and 3 remain.",
+   "p": [
+    "A big proof is spread across files that cite each other. We need an order in which every file comes after everything it cites: a **topological sort**. Exactly like courses with prerequisites.",
+    "**Kahn:** each file keeps a count of open citations. Files with count zero go into a queue. When a file leaves the queue, subtract 1 from every file that cites it. Time O(V+E).",
+    "**A cycle:** a file on a cycle always waits for someone who waits for it, so its count never reaches zero. If the queue empties while files remain, there is a cycle."
+   ]
+  }
+ ],
+ "storyFig": "unlock",
+ "storyCap": "Day 5: a fictional graph of conditional results. Marking a hypothesis as proved unlocks whatever depends only on it.",
+ "exercises": [
+  {
+   "n": 1,
+   "lvl": "Easy",
+   "q": "In figure 1, for each of the 11 lines write whether it is “given” or MP, and if MP, which lines it cites."
+  },
+  {
+   "n": 2,
+   "lvl": "Easy",
+   "q": "Why does the checker reject line 10? Write what MP needed and what it got."
+  },
+  {
+   "n": 3,
+   "lvl": "Easy",
+   "q": "Fix line 10 with a single change so that the whole proof passes."
+  },
+  {
+   "n": 4,
+   "lvl": "Intermediate",
+   "q": "Hypotheses: A, A→B, B→C. Goal: C. Write a five-line proof, with “given” or MP and citations on every line."
+  },
+  {
+   "n": 5,
+   "lvl": "Intermediate",
+   "q": "Suppose the checker did not check a < i and b < i. Write a two-line “proof” of Z from the single hypothesis Z→Z that the checker would accept."
+  },
+  {
+   "n": 6,
+   "lvl": "Intermediate",
+   "q": "A proof has n lines and h hypotheses. How many comparisons does a checker make if it searches the list for each hypothesis? And with a hash set? Compute for n = h = 10^5."
+  },
+  {
+   "n": 7,
+   "lvl": "Intermediate",
+   "q": "Run Kahn on the seven files (figure 4). At each step write which file leaves the queue and what the queue holds after it. When there is a choice, take the smallest number."
+  },
+  {
+   "n": 8,
+   "lvl": "Challenge",
+   "q": "Add the citation Zeros → Strip (figure 5). How many files will Kahn check, and which? Explain why Main is not checked although it is not on the cycle."
+  },
+  {
+   "n": 9,
+   "lvl": "Challenge",
+   "q": "Prove: Kahn checks all n files if and only if the graph has no cycle."
+  }
+ ],
+ "exit": "In one sentence: why can we trust a 17-million-line proof no person has read, and what does that still not tell us?",
+ "answers": [
+  {
+   "n": 1,
+   "a": "Given: 1, 2, 4, 6, 7, 9. MP: 3 (from 1, 2), 5 (from 3, 4), 8 (from 6, 7), 10 (from 8, 9 in the broken version), 11 (from 8, 10)."
+  },
+  {
+   "n": 2,
+   "a": "Line 9 is S→(V→K). To write V→K by MP the first cited line must be S. The cited line (8) is V."
+  },
+  {
+   "n": 3,
+   "a": "Change the first citation from 8 to 5: line 5 is S. Now S and S→(V→K) give V→K."
+  },
+  {
+   "n": 4,
+   "a": "1. A (given). 2. A→B (given). 3. B (MP 1, 2). 4. B→C (given). 5. C (MP 3, 4)."
+  },
+  {
+   "n": 5,
+   "a": "1. Z→Z (given). 2. Z (MP from 2, 1): it cites itself (P = Z) and Z→Z. Without the a < i check, the checker sees lines[1] = Z→Z = (lines[2] → Z) and accepts. Z has been “proved” from nothing."
+  },
+  {
+   "n": 6,
+   "a": "List search: up to n·h = 10^10 comparisons, far beyond 3 seconds. Hash set: h inserts and n lookups, about 2·10^5 operations."
+  },
+  {
+   "n": 7,
+   "a": "Start: queue = [Basic]. Basic → queue [Primes, Zeta]. Primes → [Zeta]. Zeta → [Bounds, Zeros]. Bounds → [Zeros]. Zeros → [Strip]. Strip → [Main]. Main → []. 7 checked."
+  },
+  {
+   "n": 8,
+   "a": "4: Basic, Primes, Zeta, Bounds. Zeros waits for Strip and Strip waits for Zeros, so their counts never reach zero. Main cites Strip, so its count stays at least 1 too."
+  },
+  {
+   "n": 9,
+   "a": "If there is a cycle: every file on it cites a file on it, and none of them can leave first, because the first to leave would need count zero. If there is no cycle: while files remain, one of them cites no remaining file (otherwise, following citations backwards, we would revisit a file: a cycle). Its count is zero and it is in the queue, so the queue cannot empty before all are checked."
+  }
+ ],
+ "misconceptions": [
+  {
+   "m": "“The checker understands the proof.”",
+   "fix": "It only compares shapes of formulas. That is exactly why it can be trusted."
+  },
+  {
+   "m": "“If the checker accepts, we proved what is written at the top of the page.”",
+   "fix": "We proved the statement written in code. A person must confirm it says what was meant (the specification)."
+  },
+  {
+   "m": "“Each line must be checked against all lines.”",
+   "fix": "Each line is checked only against the lines it cites: at most two."
+  },
+  {
+   "m": "“A topological sort has one answer.”",
+   "fix": "There are usually several valid orders. Kahn returns one of them, depending on the order of the queue."
+  },
+  {
+   "m": "“A cycle only blocks the files on it.”",
+   "fix": "It also blocks every file that cites them, directly or indirectly (Main in the example)."
+  },
+  {
+   "m": "“If checking is easy, finding is easy.”",
+   "fix": "Checking can be linear and searching exponential. The sudoku: 243 against 80,474."
+  }
+ ],
+ "rubric": {
+  "cols": [
+   "Criterion",
+   "Excellent (4)",
+   "Good (3)",
+   "Basic (2)",
+   "Missing (1)"
+  ],
+  "rows": [
+   [
+    "The checker",
+    "Checks both rules, backward citations and the goal",
+    "Misses one edge case",
+    "Checks the rule only",
+    "Not implemented"
+   ],
+   [
+    "Correctness",
+    "Full induction, including why only backwards",
+    "Induction without the direction argument",
+    "Intuitive explanation",
+    "No argument"
+   ],
+   [
+    "Complexity",
+    "O(N) with a Set, explains O(n·h)",
+    "O(N) without explanation",
+    "Notices a single loop",
+    "No analysis"
+   ],
+   [
+    "Kahn",
+    "Runs it, finds the cycle, explains Main",
+    "Runs it and finds the cycle",
+    "Runs it without a cycle",
+    "Does not run it"
+   ]
+  ]
+ },
+ "labels": {
+  "contents": "Contents",
+  "control": "Document control",
+  "objectives": "Learning objectives",
+  "prereq": "Prerequisites",
+  "materials": "Materials",
+  "audience": "Audience",
+  "duration": "Duration",
+  "level": "Level",
+  "version": "Version",
+  "date": "Date",
+  "source": "Source",
+  "status": "Status",
+  "statusV": "Final",
+  "plan": "Lesson plan",
+  "time": "Min",
+  "phase": "Phase",
+  "teacher": "Teacher",
+  "student": "Students",
+  "story": "The story in a minute",
+  "sec": [
+   "Background",
+   "Lesson plan",
+   "Concepts and a full example",
+   "Guided story",
+   "Student worksheet",
+   "Answer key for the teacher",
+   "Common misconceptions",
+   "Assessment rubric",
+   "Glossary"
+  ],
+  "fig": "Figure",
+  "table": "Table",
+  "code": "Pseudocode, line by line",
+  "line": "Line",
+  "note": "What it does",
+  "worksheet": "Answer in the space provided. Show your work.",
+  "name": "Name",
+  "class": "Class",
+  "mis": "The misconception",
+  "fix": "How to fix it",
+  "term": "Term",
+  "def": "Definition",
+  "exit": "Exit question",
+  "teacherOnly": "Teacher only",
+  "fictional": "All example data is fictional and ours, for illustration only.",
+  "sourceText": "Based on reporting in The Economist, 28 November 2026 (Science & technology). Summary in our own words; examples, code and calculations are ours.",
+  "page": "Page",
+  "site": "Hidden Algorithm",
+  "storyIntro": "Five days at a fictional research institute, one problem a day. Each day ends with a mission and what we learned.",
+  "mission": "Mission",
+  "learned": "What we learned"
+ },
+ "glossary": [
+  {
+   "t": "Riemann hypothesis",
+   "d": "The claim that all the “interesting” zeros of the zeta function lie on one line. Open for 167 years, until November 2026."
+  },
+  {
+   "t": "Lean",
+   "d": "A programming language in which mathematical proofs are written as code and checked by a computer. Developed at Microsoft in the early 2010s."
+  },
+  {
+   "t": "Proof checker",
+   "d": "Software that takes a formal proof and checks that each step follows from earlier steps by fixed rules."
+  },
+  {
+   "t": "Kernel",
+   "d": "The small part of a checker that performs the check itself. It is the only part that must be trusted."
+  },
+  {
+   "t": "Axiom / hypothesis",
+   "d": "A statement accepted without proof and built upon."
+  },
+  {
+   "t": "Inference rule",
+   "d": "A rule saying what may be written, given earlier lines."
+  },
+  {
+   "t": "Modus ponens (MP)",
+   "d": "If P is true and “if P then Q” is true, then Q is true."
+  },
+  {
+   "t": "Induction",
+   "d": "Show a claim holds at the start, and that if it holds up to step i it holds at step i+1."
+  },
+  {
+   "t": "De Bruijn criterion",
+   "d": "The trusted part of a proof checker should be small and simple enough to be checked itself."
+  },
+  {
+   "t": "Topological sort",
+   "d": "An order in which every item comes after all the items it depends on. Possible only without a cycle."
+  },
+  {
+   "t": "In-degree",
+   "d": "In a dependency graph: how many open citations an item has. At zero, the item is ready."
+  },
+  {
+   "t": "Directed acyclic graph (DAG)",
+   "d": "Arrows between items with no path that returns to its start."
+  },
+  {
+   "t": "Circular reasoning",
+   "d": "A claim that rests, directly or indirectly, on itself. It proves nothing."
+  },
+  {
+   "t": "Hash set",
+   "d": "A data structure that answers “is X already in?” in one step on average."
+  },
+  {
+   "t": "Specification",
+   "d": "The exact statement of what we want to prove or build. A checker confirms the match to the specification, not to what was meant."
+  },
+  {
+   "t": "sorry (Lean)",
+   "d": "A Lean keyword standing in for a step not yet proved. A proof with sorry is incomplete."
+  },
+  {
+   "t": "Cross-checking",
+   "d": "Running the same check in several independent implementations; disagreement exposes a bug."
+  },
+  {
+   "t": "Theory building",
+   "d": "The part of mathematics that builds new concepts explaining why things are true, not only proving that they are."
+  }
+ ],
+ "date": "The Economist, 2026-11-28",
+ "chapters": [
+  {
+   "day": "Day 1",
+   "title": "The proof passed. Almost.",
+   "story": "The institute's checker returns “passed” with one warning: two steps were written as sorry. Does the final theorem really depend on them?",
+   "mission": "Trace backwards from the last line and find what it rests on.",
+   "learned": "“Passed” is not enough: ask what the theorem rests on, which is a backward search in the citation graph. Lean's #print axioms does exactly this."
+  },
+  {
+   "day": "Day 2",
+   "title": "Two files waiting for each other",
+   "story": "Zeros and Strip cite each other. Each looks fine on its own.",
+   "mission": "Run Kahn, find the cycle and break it.",
+   "learned": "When Kahn's queue empties while files remain, they are on a cycle or depend on one. The count reveals it."
+  },
+  {
+   "day": "Day 3",
+   "title": "Who checks the checker?",
+   "story": "A new checker version accepted a proof another rejected. Amit runs three kernel versions (fictional).",
+   "mission": "Run three checkers and find the one that is wrong.",
+   "learned": "One checker is a single point of failure. Independent implementations, and disagreement between them is an alarm."
+  },
+  {
+   "day": "Day 4",
+   "title": "True. But of what?",
+   "story": "Noa wanted: “if it rains and it is night, slow down”. Three translations into code arrived.",
+   "mission": "Pick the correct translation.",
+   "learned": "The checker guarantees the proof matches the statement in code. A person must read the statement, which is far shorter than the proof."
+  },
+  {
+   "day": "Day 5",
+   "title": "A chain of conditional results",
+   "story": "Results proved earlier on condition that the Riemann hypothesis holds. The graph is fictional; a real example is Miller's 1976 primality test, polynomial-time if GRH holds.",
+   "mission": "Mark what is proved and count what unlocks.",
+   "learned": "Kahn again: a result unlocks when everything it rests on is proved; whatever depends on an open hypothesis stays locked."
+  }
+ ],
+ "code": {
+  "check": [
+   [
+    "function checkProof(hyps, lines, goal):",
+    "Input: allowed hypotheses, proof lines, and the goal. Output: -1 if all is well, or the first failing line."
+   ],
+   [
+    "  allowed = set of hyps",
+    "Put every hypothesis in a set (a hash set) to ask “is this allowed?” in one step."
+   ],
+   [
+    "  for i = 0 to n - 1:",
+    "One pass, top to bottom. By clue 2, everything line i cites has already been checked."
+   ],
+   [
+    "    line = lines[i]",
+    "The current line: a formula f and a rule `by` that says where it comes from."
+   ],
+   [
+    "    if line.by == \"hyp\":",
+    "Rule one: the line is a hypothesis."
+   ],
+   [
+    "      if line.f not in allowed: return i",
+    "Allowed only if it is in the list. Otherwise it is an unproved claim and the checker stops here."
+   ],
+   [
+    "    else if line.by == \"mp\":",
+    "Rule two: modus ponens. From P and P→Q you may write Q."
+   ],
+   [
+    "      (a, b) = line.from",
+    "The line declares which two lines it rests on."
+   ],
+   [
+    "      if not (0 <= a < i and 0 <= b < i): return i",
+    "Clue 2: cite only backwards. A citation of the current line, a later line or a negative index is rejected."
+   ],
+   [
+    "      if lines[b].f != (lines[a].f → line.f): return i",
+    "Clue 1: a local check. Line b must be exactly “P→Q”, with P the formula of line a and Q the current formula."
+   ],
+   [
+    "    else: return i",
+    "Any other rule is rejected, including sorry."
+   ],
+   [
+    "  if n == 0 or lines[n-1].f != goal: return n",
+    "All lines are fine, but the proof must also reach the goal."
+   ],
+   [
+    "  return -1",
+    "Everything passed: each line follows from earlier ones, and the last one is the goal."
+   ]
+  ],
+  "kahn": [
+   [
+    "function countCheckable(n, deps):",
+    "n files and deps: pairs [a, b] meaning “a cites b”. Output: how many files can be checked."
+   ],
+   [
+    "  waiting = [0] * n",
+    "For each file: how many of its citations are still unchecked (its in-degree)."
+   ],
+   [
+    "  users = n empty lists",
+    "For each file b: the files that cite it, so we know whom to update."
+   ],
+   [
+    "  for (a, b) in deps:",
+    "One pass over the citations."
+   ],
+   [
+    "    waiting[a] += 1; users[b].add(a)",
+    "a waits for one more file, and b knows that a waits for it."
+   ],
+   [
+    "  queue = [v for v in 0..n-1 if waiting[v] == 0]",
+    "Files that cite nothing can be checked at once."
+   ],
+   [
+    "  done = 0",
+    "How many files have been checked."
+   ],
+   [
+    "  while queue not empty:",
+    "While some file is ready."
+   ],
+   [
+    "    v = queue.pop()",
+    "Check it. Any order of removal from the queue gives a valid order."
+   ],
+   [
+    "    done += 1",
+    "One more file checked."
+   ],
+   [
+    "    for u in users[v]:",
+    "Everyone who was waiting for v."
+   ],
+   [
+    "      waiting[u] -= 1",
+    "One open citation fewer."
+   ],
+   [
+    "      if waiting[u] == 0: queue.push(u)",
+    "If that was the last one, u is ready."
+   ],
+   [
+    "  return done",
+    "If done < n, the remaining files are on a cycle or depend on one."
+   ]
+  ]
+ }
+}

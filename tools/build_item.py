@@ -11,6 +11,11 @@ Updates items/index.json + items/data.js (gallery)
 
 Validation (fails the build):
   - every [[term]] exists in glossary;  the word "כתבה" never appears
+  - (v3) frontier {name, source, what, question} when present (Tech Radar "what's new here")
+  - (v3, WCAG 3 draft "Abbreviations explained") when the item declares "abbr": every Latin
+    abbreviation (2+ capitals) inside Hebrew prose is declared in abbr, so item.js can explain
+    its first use; an undeclared one fails the build
+  - (v3) items/<ID>/viz.css is linked when present
   - at most one quote, under 15 words
   - every station has a what/why/how teach box; every lab problem has visible + hidden tests,
     hints and a solution; every block type is known
@@ -46,7 +51,7 @@ def validate(d):
     errs = []
     raw = "\n".join(strings(d))
     gl = d.get("glossary", {})
-    for t in set(re.findall(r"\[\[([a-z0-9\-]+)", raw)):
+    for t in set(re.findall(r"\[\[([a-z0-9\-]+)(?:\|[^\]]+)?\]\]", raw)):  # same pattern as Desk.rich
         if t not in gl: errs.append(f"term [[{t}]] missing from glossary")
     if "כתבה" in raw: errs.append('the word "כתבה" appears (use "הסיפור" / "הדיווח")')
     q = d.get("minute", {}).get("quote")
@@ -65,11 +70,45 @@ def validate(d):
     if not (3 <= len(d.get("takes", [])) <= 5): errs.append("takes: 3–5 messages")
     if not d["hero"]["question"].strip().endswith("?"): errs.append("hero question must end with '?'")
     if not d.get("source", {}).get("text", "").startswith("מבוסס על דיווח ב-The Economist"): errs.append("source line format")
+    f = d.get("frontier")
+    if f is not None:
+        for k in ("name", "source", "what", "question"):
+            if not f.get(k): errs.append(f"frontier.{k} missing")
+        if f.get("question") and not f["question"].strip().endswith("?"): errs.append("frontier.question must end with '?'")
+    if "abbr" in d:
+        for k, v in d["abbr"].items():
+            if not (v.get("en") and v.get("he")): errs.append(f"abbr {k}: needs en + he")
+        for k in sorted(undeclared_abbr(d)): errs.append(f'abbreviation "{k}" used in Hebrew prose without an explanation (add it to "abbr")')
     return errs
+
+PROSE_SKIP = {"code", "lines", "starter", "tests", "case", "headline", "data", "py", "c", "f", "args", "expect", "gen", "ref", "glossary", "abbr", "doc", "source", "files", "frontier"}
+ALLOWED_CAPS = {"O", "FOUND", "NEXT"}  # big-O and engine tags are not abbreviations
+
+def prose(o, key=None):
+    """Hebrew strings in reader-facing prose (code, tests and data are skipped)."""
+    if key in PROSE_SKIP: return
+    if isinstance(o, str):
+        if re.search(r"[\u0590-\u05FF]", o): yield o
+    elif isinstance(o, dict):
+        for k, v in o.items(): yield from prose(v, k)
+    elif isinstance(o, list):
+        for v in o: yield from prose(v, key)
+
+def undeclared_abbr(d):
+    declared = set(d.get("abbr", {}))
+    found = set()
+    for s in prose(d):
+        s = re.sub(r"\[\[[a-z0-9\-]+\|?[^\]]*\]\]", " ", s)
+        for m in re.finditer(r"(?<![A-Za-z0-9])([A-Z]{2,})(?![A-Za-z0-9])", s):
+            if m.group(1) not in declared and m.group(1) not in ALLOWED_CAPS: found.add(m.group(1))
+    return found
 
 def main():
     args = sys.argv[1:]
     if not args: sys.exit(__doc__)
+    if args[0] == "--abbr-report":  # list undeclared abbreviations of an item (no build)
+        d = json.loads((ROOT / "items" / args[1] / "item.json").read_text(encoding="utf-8"))
+        print(sorted(undeclared_abbr(d))); return
     item_id = args[0]
     base = args[args.index("--base") + 1] if "--base" in args else BASE
     folder = ROOT / "items" / item_id
@@ -80,11 +119,12 @@ def main():
 
     url = f"{base}items/{item_id}/"
     plugin = '<script src="viz.js"></script>\n' if (folder / "viz.js").exists() else ""
+    css = '\n<link rel="stylesheet" href="viz.css">' if (folder / "viz.css").exists() else ""
     tpl = (ROOT / "templates" / "item.html").read_text(encoding="utf-8")
     out = (tpl.replace("{{TITLE}}", html.escape(d["title"]))
               .replace("{{DESC}}", html.escape(strip_markup(d["summary"])))
               .replace("{{URL}}", url).replace("{{OG}}", f"{url}og.png")
-              .replace("{{MARK}}", MARK).replace("{{PLUGIN}}", plugin))
+              .replace("{{MARK}}", MARK).replace("{{PLUGIN}}", plugin).replace("{{PLUGIN_CSS}}", css))
     (folder / "index.html").write_text(out, encoding="utf-8")
     write_js(folder / "data.js", "DESK_ITEM", d)
 
