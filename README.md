@@ -39,6 +39,13 @@ tools/                          build_item.py · build_docs.py · og.py · check
 ## מעבדה (`lab.problems[]`)
 `id, fn, title, level, lvl, story, statement, examples[{in, out, why}], constraints[], starter, tests{visible[], hidden[], random{name, count, gen, ref, refFn}}, hints[], solution{intro, complexity, lines[{c, e, why}]}`. הקוד רץ רק בדפדפן של הקורא.
 
+## מנוע v4 (דצמבר 2026)
+- `frontier` יכול להיות רשימה: תיבת `// NEW` לכל חידוש מה-Tech Radar. build ו-check סופרים אותן.
+- פס ההתקדמות רץ על `animation-timeline: scroll(root)` כשהדפדפן תומך, עם חלופת JavaScript.
+- `HA.setVar(el, "--x", value, unit)`: ערכים ב-CSS Typed OM (רושם את המשתנה, וחוזר למחרוזת בדפדפן ישן).
+- `HA.motion`: לפי טיוטת WCAG 3 (״No visual motion״) כל אנימציה שרצה לבד יותר מ-5 שניות על המסך נעצרת. אנימציות גלילה פטורות. `data-motion="essential"` פוטר. check.py מחכה 6.5 שניות ודורש אפס.
+- `about.html` טוען את `assets/viz.js`, כדי שמגבלת התנועה תחול גם שם.
+
 ## קרדיטים
 מפת ארה״ב (`usmap` בפריט 2026-11-14-49): גבולות מדינות מ-US Census Bureau דרך us-atlas (רשות הציבור), מוקטנים.
 

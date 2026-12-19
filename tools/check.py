@@ -74,8 +74,11 @@ def item_suite(pg, tag, item):
     pg.keyboard.press("Escape")
     # v3: Tech Radar box and WCAG 3 "Abbreviations explained"
     if item.get("frontier"):
+        fr = item["frontier"] if isinstance(item["frontier"], list) else [item["frontier"]]   # v4: list
         nb = pg.locator(".newbox")
-        P("frontier: // NEW terminal block", nb.count() == 1 and "// NEW" in nb.inner_text() and len(nb.locator(".nb-what").all()) >= 1)
+        P(f"frontier: {len(fr)} // NEW terminal block(s)", nb.count() == len(fr) and all("// NEW" in nb.nth(j).inner_text() and nb.nth(j).locator(".nb-what").count() >= 1 for j in range(len(fr))))
+    # v4 · R-008: the progress bar runs on a scroll timeline (Chromium has it)
+    P("progress bar on a scroll timeline", pg.evaluate("(()=>{const i=document.querySelector('.progress i'); return !i || getComputedStyle(i).animationTimeline.indexOf('scroll')===0})()"))
     abbr_seen = {}
     if item.get("abbr"):
         first = pg.evaluate(ABBR_JS, list(item["abbr"])); abbr_seen.update(first)
@@ -207,6 +210,10 @@ def main():
                                 ok(f"{tag} · no horizontal scroll", ox <= 0, f"+{ox}px")
                                 if SHOTS: pg.screenshot(path=str(shots / f"{name}-{proto}-{w}-{theme}.png"), full_page=True)
                                 focus_suite(pg, tag)
+                                if proto == "http":   # v4 · WCAG 3 "No visual motion": nothing time-based still moving on screen after 5 s
+                                    pg.wait_for_timeout(6500)
+                                    mv = pg.evaluate("window.HA && HA.motion ? HA.motion.running() : (document.getAnimations ? document.getAnimations().filter(a => a.timeline === document.timeline && a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime > 5000).length : 0)")
+                                    ok(f"{tag} · WCAG 3 no visual motion > 5 s", mv == 0, f"{mv} still running")
                                 if name in items:
                                     item = json.loads((ROOT / "items" / name / "item.json").read_text(encoding="utf-8"))
                                     item_suite(pg, tag, item)

@@ -70,11 +70,11 @@ def validate(d):
     if not (3 <= len(d.get("takes", [])) <= 5): errs.append("takes: 3–5 messages")
     if not d["hero"]["question"].strip().endswith("?"): errs.append("hero question must end with '?'")
     if not d.get("source", {}).get("text", "").startswith("מבוסס על דיווח ב-The Economist"): errs.append("source line format")
-    f = d.get("frontier")
-    if f is not None:
+    fr = d.get("frontier")
+    for j, f in enumerate(fr if isinstance(fr, list) else ([fr] if fr is not None else [])):   # v4: object or list
         for k in ("name", "source", "what", "question"):
-            if not f.get(k): errs.append(f"frontier.{k} missing")
-        if f.get("question") and not f["question"].strip().endswith("?"): errs.append("frontier.question must end with '?'")
+            if not f.get(k): errs.append(f"frontier[{j}].{k} missing")
+        if f.get("question") and not f["question"].strip().endswith("?"): errs.append(f"frontier[{j}].question must end with '?'")
     if "abbr" in d:
         for k, v in d["abbr"].items():
             if not (v.get("en") and v.get("he")): errs.append(f"abbr {k}: needs en + he")

@@ -10,6 +10,8 @@
    Station bodies are lists of blocks (see README); item visuals live in
    items/<ID>/viz.js and register with HA.register(name, fn).
    A new item = a new folder; no engine code changes.
+   v4 (2026-12-19): item.frontier may be a list (one // NEW box each); progress bar
+   on a CSS scroll timeline when supported.
    v3 (2026-12-05): optional item.frontier → a "// NEW" terminal block under the
    case file (Tech Radar), and optional item.abbr → the first use of every Latin
    abbreviation in the page becomes a keyboard-accessible explanation
@@ -139,14 +141,17 @@
   /* ---------- "what's new here": Tech Radar frontier as a terminal block ---------- */
   function frontier(){
     var F = D.frontier; if (!F) return null;
-    var what = F.what instanceof Array ? F.what : [F.what];
-    return h("aside", {class:"newbox rv", "aria-labelledby":"newbox-h"},
-      h("div", {class:"nb-bar", dir:"ltr"}, h("span", {class:"nb-tag"}, "// NEW"), h("span", null, "$ cat whats-new.md"), h("span", {class:"cursor", "aria-hidden":"true"})),
-      h("div", {class:"nb-body"},
-        h("h2", {id:"newbox-h", class:"nb-h"}, h("span", {class:"tag-m", dir:"ltr"}, "WHAT'S NEW HERE"), rich(F.name)),
-        h("p", {class:"nb-src", dir:"ltr"}, F.source),
-        what.map(function(t){ return para(t, "nb-what"); }),
-        h("p", {class:"nb-q"}, h("span", {class:"tag-m", dir:"ltr"}, "QUESTION"), h("span", null, rich(F.question)))));
+    var list = F instanceof Array ? F : [F];   /* v4: one box per Tech Radar item */
+    return list.map(function(F, i){
+      var what = F.what instanceof Array ? F.what : [F.what], hid = "newbox-h" + (i ? "-" + i : "");
+      return h("aside", {class:"newbox rv", "aria-labelledby":hid},
+        h("div", {class:"nb-bar", dir:"ltr"}, h("span", {class:"nb-tag"}, "// NEW" + (list.length > 1 ? " " + (i + 1) + "/" + list.length : "")), h("span", null, "$ cat whats-new.md"), h("span", {class:"cursor", "aria-hidden":"true"})),
+        h("div", {class:"nb-body"},
+          h("h2", {id:hid, class:"nb-h"}, h("span", {class:"tag-m", dir:"ltr"}, "WHAT'S NEW HERE"), rich(F.name)),
+          h("p", {class:"nb-src", dir:"ltr"}, F.source),
+          what.map(function(t){ return para(t, "nb-what"); }),
+          h("p", {class:"nb-q"}, h("span", {class:"tag-m", dir:"ltr"}, "QUESTION"), h("span", null, rich(F.question)))));
+    });
   }
 
   /* ---------- abbreviations: wrap the first use of each one in the page ---------- */
@@ -257,6 +262,9 @@
   HA.reveal(root);
 
   /* roadmap + progress */
+  /* v4 (Tech Radar R-008): the reading-progress bar runs on a scroll timeline in CSS when the browser has one */
+  var SDA = !!(window.CSS && CSS.supports && CSS.supports("animation-timeline: scroll()"));
+  document.documentElement.classList.toggle("sda", SDA);
   var links = root.querySelectorAll(".roadmap a"), bar = document.querySelector(".progress i"), rail = root.querySelector(".roadmap .rail i");
   var secs = STATIONS.map(function(s){ return document.getElementById(s[0]); }).concat([document.getElementById("takes")]).filter(Boolean);
   function onScroll(){
@@ -269,7 +277,7 @@
       else if (!on) a.classList.remove("on");
     });
     if (rail) rail.style.width = (idx < 0 ? 0 : 100 * idx / Math.max(1, links.length - 1)) + "%";
-    if (bar){ var d = document.documentElement; bar.style.width = (100 * window.scrollY / Math.max(1, d.scrollHeight - d.clientHeight)) + "%"; }
+    if (bar && !SDA){ var d = document.documentElement; bar.style.width = (100 * window.scrollY / Math.max(1, d.scrollHeight - d.clientHeight)) + "%"; }
   }
   window.addEventListener("scroll", onScroll, {passive:true}); onScroll();
   if (location.hash){ var t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(function(){ t.scrollIntoView(); }, 50); }

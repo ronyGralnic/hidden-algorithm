@@ -51,6 +51,13 @@ h1{font-weight:900}
 @media (max-width:520px){.brand small{display:none}.nav a{padding:6px 7px}.site-header .bar{gap:6px}}
 .progress{position:fixed;inset:0 0 auto 0;height:3px;z-index:61;pointer-events:none}
 .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s linear}
+/* v4 · R-008: scroll-driven progress (no JS per scroll event) */
+@supports (animation-timeline: scroll()){
+  .sda .progress i{width:100%;transform-origin:right center;transform:scaleX(0);transition:none;animation:progressGrow linear both;animation-timeline:scroll(root block)}
+  @keyframes progressGrow{to{transform:scaleX(1)}}
+}
+/* v4 · WCAG 3 "No visual motion": HA.motion paused this after 5 s on screen */
+[data-motion-paused]{animation-play-state:paused!important}
 
 /* ---------- X-ray lens (home hero + item hero) ---------- */
 .xray{position:relative;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;

@@ -1,0 +1,548 @@
+{
+ "kind": "Lesson sheet · teacher and student",
+ "title": "Easy forward, hard backward",
+ "subtitle": "Elliptic-curve signatures and double-and-add, through bitcoin's sleeping wallets",
+ "version": "1.0",
+ "audience": "Computer science students (high school and first year) and interview preparation",
+ "duration": "90 minutes (two 45-minute lessons)",
+ "level": "Intermediate",
+ "prereq": [
+  "Loops and binary numbers",
+  "Remainders (modulo)",
+  "Arrays and dictionaries (Map)"
+ ],
+ "materials": [
+  "A computer with a browser (the lab on the site)",
+  "This worksheet",
+  "A whiteboard"
+ ],
+ "objectives": [
+  "Explain what a digital signature guarantees and which assumption it rests on.",
+  "Compute k·P on a small curve with double-and-add and fill in a trace table.",
+  "Prove by induction that the loop returns k·P, and compare O(log k) with O(n) and O(√n).",
+  "Sign and verify with a Schnorr signature, and recover a key from two signatures that reuse a nonce.",
+  "Explain the Lamport signature, why it is one-time, and what post-quantum signatures cost."
+ ],
+ "story": [
+  "On December 2nd 2026 the NSA and other federal cybersecurity officials urged operators to replace standard cryptography immediately, after leading AI firms privately disclosed discoveries that threaten it, including the cryptography bitcoin uses. Bitcoin has since lost 20% of its value.",
+  "From the next day more than 1,200 wallets untouched for seven years or more started moving. A likely explanation: old addresses expose the public key, and owners are changing the locks. Those who lost their keys, or died, cannot move.",
+  "This lesson builds the lock itself: scalar multiplication on a curve, and why the reverse direction is hard."
+ ],
+ "plan": [
+  {
+   "t": "0–10",
+   "phase": "Opening",
+   "teacher": "The story in brief. Ask: why did the old wallets move?",
+   "student": "Guess in one sentence."
+  },
+  {
+   "t": "10–25",
+   "phase": "Explore",
+   "teacher": "The toy curve (figure 1). In pairs: “you are the thief”, from G to P. On the site or by hand.",
+   "student": "Exercises 1–2."
+  },
+  {
+   "t": "25–40",
+   "phase": "Insight",
+   "teacher": "Two clues: doubling jumps, and there are no signposts backwards (figure 3). Pseudocode and trace table (table 1).",
+   "student": "Exercise 3."
+  },
+  {
+   "t": "40–50",
+   "phase": "Proof",
+   "teacher": "The invariant in frames, and counting operations by bits.",
+   "student": "Exercises 4–5."
+  },
+  {
+   "t": "50–70",
+   "phase": "Lab",
+   "teacher": "The first lab problem. Why a loop of k additions fails the big test.",
+   "student": "Solve and run."
+  },
+  {
+   "t": "70–85",
+   "phase": "Signing",
+   "teacher": "Schnorr and nonce reuse (day 3), Lamport (figure 4) and its cost.",
+   "student": "Exercises 6–8."
+  },
+  {
+   "t": "85–90",
+   "phase": "Wrap-up",
+   "teacher": "The stranded-coins dilemma. Exit question.",
+   "student": "Answer in a sentence."
+  }
+ ],
+ "sections": [
+  {
+   "h": "A toy curve and a public key",
+   "fig": "curve",
+   "cap": "y² = x³ + 7 mod 43: bitcoin's equation with 30 points. G = (2, 12), and Tamar's (fictional) public key P = 23·G = (32, 3).",
+   "p": [
+    "An elliptic curve is the set of points (x, y) satisfying an equation. In cryptography the arithmetic is mod a prime p, so the points form a grid, not a smooth line.",
+    "Points can be **added**: draw a line through both; it meets the curve at a third point, whose reflection is the sum. The ‘zero’ is a special point at infinity.",
+    "A **private key** is a number x. The **public key** is x·G: G added to itself x times."
+   ]
+  },
+  {
+   "h": "Double-and-add",
+   "code": "dadd",
+   "table": "trace",
+   "fig": "dadd",
+   "cap": "23 is 10111 in binary. Every bit: double, and if the bit is 1 also add. 7 operations instead of 22 additions.",
+   "p": [
+    "To compute x·G we do not add x times. Read x in binary from the left. At each bit **double** the result (R = R + R), and if the bit is 1 **add** G.",
+    "**The invariant:** after j bits, R equals the number those bits form, times G. At the start R = O = 0·G. Doubling appends a 0, adding turns it into a 1. After all bits, R = x·G.",
+    "So the number of operations is at most twice the number of bits: O(log x)."
+   ]
+  },
+  {
+   "h": "Why backwards is hard",
+   "table": "complexity",
+   "fig": "scatter",
+   "cap": "The points G, 2G, …, 30G on the grid, numbered. There is no order to exploit: ‘close on the grid’ does not mean ‘close in number’.",
+   "p": [
+    "The thief knows P and G and wants x. With no order among the points, the simple way is to walk G, 2G, 3G… until P. On our curve: 23 steps.",
+    "The best generic classical methods (such as baby-step giant-step) need about √n. For bitcoin n ≈ 2^256, so √n ≈ 2^128: longer than the age of the universe.",
+    "A large enough quantum computer running Shor's algorithm would solve it in polynomial time. That is why there are new standards."
+   ]
+  },
+  {
+   "h": "Schnorr signatures and nonce reuse",
+   "code": "schnorr",
+   "p": [
+    "Tamar picks a secret k, publishes R = k·G, computes e = H(R‖P‖m) and answers s = k + e·x. Gil checks that s·G = R + e·P. Tamar's signature on “send 3 coins to Gil”: R = (40, 25), e = 7, s = 17.",
+    "If k repeats in two signatures, s₁ − s₂ = (e₁ − e₂)·x, so x = (s₁ − s₂)/(e₁ − e₂) mod n. In Gil's (fictional) wallet this gives x = 17."
+   ]
+  },
+  {
+   "h": "Lamport signatures and their cost",
+   "fig": "lamport",
+   "cap": "A Lamport signature on 8 bits: two secrets per bit. Each signature reveals one secret per row. After two signatures, where the bits differ, both secrets are out.",
+   "p": [
+    "A Lamport signature rests only on a hash function: each bit of the message hash has two secrets, and the public key is their hashes. To sign, reveal the secret matching each bit.",
+    "After two signatures with the same key, a thief can assemble a signature on a third message. In the example: “send 1000 coins to the thief”.",
+    "The price of post-quantum signatures is size: ML-DSA-44 2,420 bytes, SLH-DSA-128s 7,856 bytes, versus 64 bytes for Schnorr."
+   ]
+  }
+ ],
+ "storyFig": "exposure",
+ "storyCap": "Day 1: 12 fictional coins on the network. Marked: coins whose key is exposed (8 of 12, 214 of 262 coins).",
+ "exercises": [
+  {
+   "n": 1,
+   "lvl": "Easy",
+   "q": "In figure 1, check that G = (2, 12) is on the curve: compute y² and x³ + 7 mod 43."
+  },
+  {
+   "n": 2,
+   "lvl": "Easy",
+   "q": "Write 23 in binary and list the double-and-add operations (D for double, A for add). How many?"
+  },
+  {
+   "n": 3,
+   "lvl": "Easy",
+   "q": "Same method: how many operations for k = 30? For k = 16? Which is cheaper, and why?"
+  },
+  {
+   "n": 4,
+   "lvl": "Intermediate",
+   "q": "Fill in the invariant for k = 23: after each bit, which j satisfies R = j·G?"
+  },
+  {
+   "n": 5,
+   "lvl": "Intermediate",
+   "q": "A 256-bit key. Roughly how many operations does the owner do? How many steps for a brute-force thief, and for a √n thief?"
+  },
+  {
+   "n": 6,
+   "lvl": "Intermediate",
+   "q": "Tamar changes the message to “send 30 coins to Gil” and keeps the same signature. Why does verification fail? What would have to change for it to pass?"
+  },
+  {
+   "n": 7,
+   "lvl": "Intermediate",
+   "q": "Two signatures with the same R, n = 31: (e₁, s₁) = (13, 13), (e₂, s₂) = (23, 28). Compute x."
+  },
+  {
+   "n": 8,
+   "lvl": "Challenge",
+   "q": "In an 8-bit Lamport signature the two signed hashes are 01010010 and 11101001. How many different hashes can the thief now sign?"
+  },
+  {
+   "n": 9,
+   "lvl": "Challenge",
+   "q": "Write one validation rule (a sentence or pseudocode) for “freeze after a deadline”. Who on the network is hurt, and why also a coin protected by a hash?"
+  }
+ ],
+ "exit": "In one sentence: why can the founder's public key be visible for 17 years without anyone taking the coins, and what could change that?",
+ "answers": [
+  {
+   "n": 1,
+   "a": "y² = 144 = 144 − 129 = 15 (mod 43). x³ + 7 = 8 + 7 = 15. Equal, so G is on the curve."
+  },
+  {
+   "n": 2,
+   "a": "10111. The first bit starts at G with no operation. Then: D (2G), D A (5G), D A (11G), D A (23G). 4 doublings and 3 additions: 7 operations."
+  },
+  {
+   "n": 3,
+   "a": "30 = 11110: 4 doublings and 3 additions, 7 operations. 16 = 10000: 4 doublings only, 4 operations. Fewer set bits, fewer additions."
+  },
+  {
+   "n": 4,
+   "a": "1 → 2 → 5 → 11 → 23. Each step: j → 2j, and if the bit is 1, j → 2j + 1."
+  },
+  {
+   "n": 5,
+   "a": "The owner: 256 doublings plus about 128 additions, roughly 384. Brute force: up to 2^256. The √n method: about 2^128."
+  },
+  {
+   "n": 6,
+   "a": "e = H(R‖P‖m) depends on the message. Another message gives e = 3 instead of 7, so s·G ≠ R + e·P. To pass, a new s = k + e·x is needed, which requires x."
+  },
+  {
+   "n": 7,
+   "a": "x = (13 − 28)/(13 − 23) = (−15)/(−10) mod 31 = 16 · 21⁻¹ = 16 · 3 = 48 = 17."
+  },
+  {
+   "n": 8,
+   "a": "The bits differ in 6 of 8 positions (1, 3, 4, 5, 7, 8) and agree in 2. Where they differ the thief knows both secrets: 2^6 = 64 hashes."
+  },
+  {
+   "n": 9,
+   "a": "“After height H, reject any spend from an old address using the old signature.” Hurt: the founder, the mining rig, David, Shira (travelling) and the forgotten wallet. The forgotten wallet is protected by a hash, but the rule does not tell them apart: it freezes too. 165 coins frozen in total."
+  }
+ ],
+ "misconceptions": [
+  {
+   "m": "“A visible public key means stolen coins.”",
+   "fix": "Only if one can go backwards. Visible is a condition, not a break-in."
+  },
+  {
+   "m": "“To compute 23·G you add 23 times.”",
+   "fix": "Double-and-add: 7 operations. The count depends on the number of bits."
+  },
+  {
+   "m": "“The points on the curve are ordered, so binary search works.”",
+   "fix": "kG jumps around the grid. There is no ‘greater than’ or ‘less than’."
+  },
+  {
+   "m": "“An address that hides the key behind a hash is safe forever.”",
+   "fix": "Only until the first spend, which reveals the key."
+  },
+  {
+   "m": "“A Lamport key can sign as often as you like.”",
+   "fix": "Once. Every signature reveals half the secrets."
+  },
+  {
+   "m": "“A nonce is just a helper number.”",
+   "fix": "It masks x. If it repeats or is predictable, the key leaks."
+  }
+ ],
+ "rubric": {
+  "cols": [
+   "Criterion",
+   "Excellent (4)",
+   "Good (3)",
+   "Basic (2)",
+   "Missing (1)"
+  ],
+  "rows": [
+   [
+    "Scalar multiplication",
+    "O(log k), including infinity and k = 0",
+    "Correct without edge cases",
+    "Correct but loops k times",
+    "Not implemented"
+   ],
+   [
+    "Correctness",
+    "Full invariant and operation count",
+    "Invariant without counting",
+    "Intuitive explanation",
+    "No argument"
+   ],
+   [
+    "Signing",
+    "Signs, verifies and recovers from a reused nonce",
+    "Signs and verifies",
+    "Explains in words",
+    "Does not understand"
+   ],
+   [
+    "Context",
+    "Explains exposure, migration and the dilemma",
+    "Explains exposure",
+    "Mentions quantum",
+    "None"
+   ]
+  ]
+ },
+ "labels": {
+  "contents": "Contents",
+  "control": "Document control",
+  "objectives": "Learning objectives",
+  "prereq": "Prerequisites",
+  "materials": "Materials",
+  "audience": "Audience",
+  "duration": "Duration",
+  "level": "Level",
+  "version": "Version",
+  "date": "Date",
+  "source": "Source",
+  "status": "Status",
+  "statusV": "Final",
+  "plan": "Lesson plan",
+  "time": "Min",
+  "phase": "Phase",
+  "teacher": "Teacher",
+  "student": "Students",
+  "story": "The story in a minute",
+  "sec": [
+   "Background",
+   "Lesson plan",
+   "Concepts and a full example",
+   "Guided story",
+   "Student worksheet",
+   "Answer key for the teacher",
+   "Common misconceptions",
+   "Assessment rubric",
+   "Glossary"
+  ],
+  "fig": "Figure",
+  "table": "Table",
+  "code": "Pseudocode, line by line",
+  "line": "Line",
+  "note": "What it does",
+  "worksheet": "Answer in the space provided. Show your work.",
+  "name": "Name",
+  "class": "Class",
+  "mis": "The misconception",
+  "fix": "How to fix it",
+  "term": "Term",
+  "def": "Definition",
+  "exit": "Exit question",
+  "teacherOnly": "Teacher only",
+  "fictional": "All example data (curve, keys, signatures, network, people) is fictional and ours, for illustration only.",
+  "sourceText": "Based on the Buttonwood column in The Economist, 12 December 2026 (Finance & economics). Summary in our own words; examples, code and calculations are ours.",
+  "page": "Page",
+  "site": "Hidden Algorithm",
+  "storyIntro": "Five days on a small fictional coin network, one problem a day. Each day ends with a mission and what we learned.",
+  "mission": "Mission",
+  "learned": "What we learned"
+ },
+ "glossary": [
+  {
+   "t": "Bitcoin",
+   "d": "A digital currency born in 2009, with no bank and no administrator. Ownership is whoever can sign."
+  },
+  {
+   "t": "Digital signature",
+   "d": "Numbers only the holder of a private key can produce for a given message, and anyone can check with the public key."
+  },
+  {
+   "t": "Elliptic curve",
+   "d": "The points satisfying an equation such as y² = x³ + 7, with a rule for adding two points. In cryptography, mod a prime."
+  },
+  {
+   "t": "Public key",
+   "d": "A point on the curve, x·G. Published so anyone can verify signatures."
+  },
+  {
+   "t": "Private key",
+   "d": "A secret number x. Whoever knows it can sign, that is, move the coins."
+  },
+  {
+   "t": "Scalar multiplication",
+   "d": "Adding a point to itself k times: k·P."
+  },
+  {
+   "t": "Double-and-add",
+   "d": "A fast way to compute k·P: double at every bit, and add P when the bit is 1. O(log k) operations."
+  },
+  {
+   "t": "Discrete logarithm",
+   "d": "The reverse problem: given P and G, find k with k·G = P. No efficient classical solution is known."
+  },
+  {
+   "t": "Point at infinity",
+   "d": "The ‘zero’ of point addition: P + O = P."
+  },
+  {
+   "t": "Modular inverse",
+   "d": "The number a⁻¹ with a·a⁻¹ = 1 (mod p). For a prime p: a^(p−2)."
+  },
+  {
+   "t": "Hash",
+   "d": "A function that turns any input into a short fingerprint. Easy to compute, hard to invert."
+  },
+  {
+   "t": "Schnorr signature",
+   "d": "R = k·G, e = H(R‖P‖m), s = k + e·x. Used in bitcoin since 2021."
+  },
+  {
+   "t": "Nonce",
+   "d": "A one-time secret the signer picks for each signature. If it repeats, the key leaks."
+  },
+  {
+   "t": "Lamport signature",
+   "d": "A one-time signature (1979) based only on a hash: two secrets per bit, reveal one."
+  },
+  {
+   "t": "Post-quantum",
+   "d": "Not known to be breakable even by a quantum computer; based on lattices, hashes and more."
+  },
+  {
+   "t": "Shor's algorithm",
+   "d": "A quantum algorithm (1994) that finds discrete logarithms in polynomial time."
+  },
+  {
+   "t": "Unspent transaction output",
+   "d": "An amount waiting at an address; moving it needs the owner's signature."
+  },
+  {
+   "t": "Consensus rule change (soft fork)",
+   "d": "A new rule every node validates; it takes broad agreement to activate."
+  }
+ ],
+ "date": "The Economist, 2026-12-12",
+ "chapters": [
+  {
+   "day": "Day 1",
+   "title": "A scan of every coin",
+   "story": "The day after the warning, Gil lists all 12 unspent outputs on the network and asks: whose public key is already on the chain?",
+   "mission": "Mark every coin whose key is exposed.",
+   "learned": "8 of 12 outputs (214 of 262 coins) are exposed. Exposure also depends on behaviour: reused addresses reveal the key, and Taproot addresses reveal it up front."
+  },
+  {
+   "day": "Day 2",
+   "title": "Tamar changes the lock",
+   "story": "Tamar moves her 50 coins from a P2PK address to a new P2PKH address. While the transaction waits for a block, her signature and key are public.",
+   "mission": "Move the coins, then compare cracking time with confirmation time.",
+   "learned": "A hash hides the key only until the spend. If keys can be cracked faster than a block confirms, hidden addresses do not help: the real fix is a new signature algorithm."
+  },
+  {
+   "day": "Day 3",
+   "title": "Two signatures, one key",
+   "story": "Gil's test wallet has a stuck random-number generator: two signatures share the same R. In 2010 the PlayStation 3 signing key leaked this way; in 2013 an Android randomness bug exposed bitcoin wallet keys.",
+   "mission": "Find the pair with the same R and compute the key.",
+   "learned": "x = (s₁ − s₂)/(e₁ − e₂). To find such a pair among a million signatures, keep each R in a hash map: O(m)."
+  },
+  {
+   "day": "Day 4",
+   "title": "A signature you must not repeat",
+   "story": "Tamar signs two messages with the same Lamport key. A thief tries to assemble a signature on a third.",
+   "mission": "Be the thief: find a message you can forge.",
+   "learned": "After one signature the thief can only sign the same hash. After two, every differing bit gives both secrets. One-time is part of the algorithm."
+  },
+  {
+   "day": "Day 5",
+   "title": "What to do with what won't move",
+   "story": "The community meets. Two proposals, as in the column: leave the coins (a thief takes the exposed ones) or freeze them after a deadline (the majority decides about other people's money).",
+   "mission": "Run both proposals and find out who is hurt.",
+   "learned": "Leave: 157 coins open to a thief. Freeze: 165 coins frozen, including hash-protected ones. Shira, who is travelling, is hurt by both. No rule protects everyone."
+  }
+ ],
+ "code": {
+  "dadd": [
+   [
+    "function scalarMult(k, P):",
+    "Input: an integer k ≥ 0 and a point P. Output: k·P, P added to itself k times."
+   ],
+   [
+    "  R = O",
+    "O is the point at infinity, the ‘zero’ of point addition: R + O = R."
+   ],
+   [
+    "  for bit in bits(k), from the top:",
+    "Walk the bits of k from the top. 23 has five: 1 0 1 1 1."
+   ],
+   [
+    "    R = R + R",
+    "Doubling: the number behind R is multiplied by 2 (append a 0 in binary)."
+   ],
+   [
+    "    if bit == 1:",
+    "If the current bit is 1…"
+   ],
+   [
+    "      R = R + P",
+    "…add one more P (the 0 becomes a 1)."
+   ],
+   [
+    "  return R",
+    "After all bits, R = k·P."
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "function add(P, Q):   // the group law, mod p",
+    "Adding two points on the curve; the loop calls this."
+   ],
+   [
+    "  if P == O: return Q;  if Q == O: return P",
+    "The point at infinity changes nothing."
+   ],
+   [
+    "  if P.x == Q.x and P.y == -Q.y: return O",
+    "A point plus its negative (same x, opposite y) is zero."
+   ],
+   [
+    "  m = (P == Q) ? 3x²/(2y) : (Q.y-P.y)/(Q.x-P.x)",
+    "The slope: a tangent when doubling, a chord otherwise. Division is a modular inverse."
+   ],
+   [
+    "  x = m² - P.x - Q.x;  y = m·(P.x - x) - P.y",
+    "The third intersection point, reflected. Everything mod p."
+   ],
+   [
+    "  return (x mod p, y mod p)",
+    ""
+   ]
+  ],
+  "schnorr": [
+   [
+    "function sign(x, m):",
+    "The signer knows x. The message is m."
+   ],
+   [
+    "  k = random in 1..n-1",
+    "A one-time secret number. Must be fresh for every signature."
+   ],
+   [
+    "  R = scalarMult(k, G)",
+    "Double-and-add again. R is public, k stays secret."
+   ],
+   [
+    "  e = H(R ‖ P ‖ m) mod n",
+    "The challenge: a hash of R, the public key and the message. Nobody chooses it."
+   ],
+   [
+    "  s = (k + e·x) mod n",
+    "The answer. Without x it cannot be computed; k masks x."
+   ],
+   [
+    "  return (R, s)",
+    "The signature: a point and a number."
+   ],
+   [
+    "",
+    ""
+   ],
+   [
+    "function verify(P, m, (R, s)):",
+    "The verifier has public data only."
+   ],
+   [
+    "  e = H(R ‖ P ‖ m) mod n",
+    "Compute the same challenge."
+   ],
+   [
+    "  return scalarMult(s, G) == R + scalarMult(e, P)",
+    "s·G = (k + e·x)·G = R + e·P. Two scalar multiplications, no secret."
+   ]
+  ]
+ }
+}

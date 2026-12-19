@@ -577,7 +577,7 @@
   /* ---------- complexity growth race ---------- */
   var FN = {
     "1": function(){ return 1; }, "logn": function(n){ return Math.max(1, Math.log2(n)); }, "n": function(n){ return n; },
-    "nlogn": function(n){ return n * Math.max(1, Math.log2(n)); }, "n2": function(n){ return n * n; }, "kn2": function(n, k){ return k * n * n; }, "2n": function(n){ return Math.pow(2, Math.min(n, 1000)); }
+    "nlogn": function(n){ return n * Math.max(1, Math.log2(n)); }, "n2": function(n){ return n * n; }, "kn2": function(n, k){ return k * n * n; }, "2n": function(n){ return Math.pow(2, Math.min(n, 1000)); }, "sqrt2n": function(n){ return Math.pow(2, Math.min(n, 1000) / 2); }
   };
   HA.growth = function(spec){
     var ops = spec.opsPerSec || 1e8;
@@ -714,4 +714,53 @@
     el.append(score);
     return el;
   };
+
+  /* ---------- v4 · Tech Radar R-012 (CSS Typed OM): numbers with units, not strings ----------
+     HA.setVar(el, "--x", 12)        → attributeStyleMap.set("--x", CSS.number(12))
+     HA.setVar(el, "left", 40, "px") → CSS.px(40); falls back to style.setProperty on old browsers */
+  HA.typedOM = !!(window.CSS && CSS.number && document.documentElement.attributeStyleMap);
+  var typedReg = {};
+  HA.setVar = function(el, prop, v, unit){
+    if (!el) return;
+    /* a custom property must be registered for the browser to keep it as a typed number */
+    if (HA.typedOM && prop.slice(0, 2) === "--" && !typedReg[prop] && CSS.registerProperty){
+      typedReg[prop] = true;
+      try { CSS.registerProperty({name:prop, syntax: unit === "px" ? "<length>" : unit === "%" ? "<percentage>" : "<number>", inherits:true, initialValue: unit ? "0" + unit : "0"}); } catch(e){}
+    }
+    if (HA.typedOM){
+      try { el.attributeStyleMap.set(prop, unit ? CSS[unit === "%" ? "percent" : unit](v) : CSS.number(v)); return; } catch(e){}
+    }
+    el.style.setProperty(prop, unit ? v + unit : String(v));
+  };
+
+  /* ---------- v4 · WCAG 3 draft "No visual motion" (Avoid physical harm) ----------
+     Any time-based animation (CSS or Web Animations) that runs on screen for more than
+     5 s is paused at its first frame. Scroll-driven animations are exempt: the reader
+     moves them. Plugins with their own rAF loops ask HA.motion.ok(el) each frame.
+     Mark an element data-motion="essential" to exempt it. */
+  HA.motion = (function(){
+    var LIMIT = 5000, seen = new WeakMap(), on = new WeakMap(), last = performance.now();
+    function visible(el){ if (!el || !el.getBoundingClientRect) return false; var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width > 0 && r.height > 0; }
+    function timeBased(a){ return a.timeline === document.timeline && a.playState === "running" && a.effect && a.effect.target; }
+    function longRun(a){ var t = a.effect.getComputedTiming(); return t.endTime === Infinity || t.endTime > LIMIT; }
+    function tick(){
+      var now = performance.now(), dt = now - last; last = now;
+      if (!document.getAnimations) return;
+      document.getAnimations().forEach(function(a){
+        if (!timeBased(a) || !longRun(a)) return;
+        var el = a.effect.target; if (el.closest && el.closest('[data-motion="essential"]')) return;
+        if (!visible(el)) return;
+        var t = (seen.get(a) || 0) + dt; seen.set(a, t);
+        if (t > LIMIT){ try { a.currentTime = 0; a.pause(); } catch(e){} el.setAttribute("data-motion-paused", ""); }
+      });
+    }
+    if (typeof window !== "undefined") setInterval(tick, 500);
+    return {
+      limit: LIMIT,
+      /* for JS loops: true while the element has been visibly moving for less than LIMIT ms */
+      ok: function(el){ if (HA.reduced) return false; var now = performance.now(), r = on.get(el) || {t:0, at:now}; if (visible(el)) r.t += Math.min(100, now - r.at); r.at = now; on.set(el, r); return r.t < LIMIT; },
+      reset: function(el){ on.delete(el); },
+      running: function(){ return (document.getAnimations ? document.getAnimations() : []).filter(function(a){ return timeBased(a) && longRun(a) && visible(a.effect.target) && !(a.effect.target.closest && a.effect.target.closest('[data-motion="essential"]')); }).length; }
+    };
+  })();
 })();
